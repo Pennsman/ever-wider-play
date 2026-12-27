@@ -38,7 +38,7 @@ function wander(st, E) {
 
   // ---- Drawing ----
   function free() { // the part of the screen that the words leave open
-    const W = innerWidth, H = innerHeight, p = panel.getBoundingClientRect(); return { x: 14, y: 62, w: W - 28, h: Math.max(140, (panel.hidden ? H - 90 : p.top) - 74) };
+    const W = innerWidth, H = innerHeight, top = panel.offsetTop; return { x: 14, y: 62, w: W - 28, h: Math.max(140, (panel.hidden ? H - 90 : top) - 78) };
   }
   function aim() {
     const n = st.picks.length, pts = []; let one = null;
@@ -61,13 +61,13 @@ function wander(st, E) {
     let k = 0; while (k < DAWN.length - 2 && DAWN[k + 1][0] <= pr) k++; const sky = mix(DAWN[k][1], DAWN[k + 1][1], Math.min(1, pr - DAWN[k][0]));
     c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.globalCompositeOperation = 'multiply'; c.fillStyle = sky; c.fillRect(0, 0, W, H); c.restore();
     if (!o.cam || go) guests(t, pts); people(t, pts);
-    mist(t, view, pr, P, dpr, pts);
-    c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0); { const a = Math.max(0, 1 - pr / 2.4, 1 - Math.abs(pr - 4.1) / .9); if (a) aurora(t, W, H, a); } if (pr < 3.2 && !E.still) snow(t, W, H, 1 - pr / 3.2); c.restore();
+    mist(t, view, pr, P, dpr, pts, V);
+    c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0); { const a = Math.max(0, 1 - pr / 2.4, 1 - Math.abs(pr - 4.1) / .9); if (a) aurora(t, W, H, a); } if (pr < 3.2 && !E.still) snow(t, W, H, 1 - pr / 3.2); if (LOOK === 'dio') { const dawn = Math.max(0, Math.min(1, (pr - 1.7) / 1.1)) * Math.min(1, Math.abs(pr - 4.1) / .7); if (dawn) { c.globalAlpha = dawn * .55; FX.sun(c, W, H, 0); c.globalCompositeOperation = 'lighter'; c.globalAlpha = dawn * (.27 + (E.still ? 0 : Math.sin(t / 4100) * .12)); const r = Math.max(W, H) * 1.05; c.drawImage(FX.rays(), 0, 0, r, r); } } c.restore();
     if (!o.cam) signs(t);
   }
-  function mist(t, view, pr, P, dpr, pts) { // what nobody has seen yet, and what is already being forgotten
+  function mist(t, view, pr, P, dpr, pts, V) { // what nobody has seen yet, and what is already being forgotten
     const W = innerWidth, H = innerHeight, q = .5; if (mistC.width !== Math.ceil(W * q)) { mistC.width = Math.ceil(W * q); mistC.height = Math.ceil(H * q); } else if (mistC.height !== Math.ceil(H * q)) mistC.height = Math.ceil(H * q);
-    mc.setTransform(q, 0, 0, q, 0, 0); mc.globalCompositeOperation = 'source-over'; mc.clearRect(0, 0, W, H); mc.save(); view(mc); mc.fillStyle = pr < 3 ? mix('#141c3c', P.fog, pr / 3) : P.fog; mc.fillRect(-4000, -3000, 8000, 6000);
+    mc.setTransform(q, 0, 0, q, 0, 0); mc.globalCompositeOperation = 'source-over'; mc.clearRect(0, 0, W, H); mc.save(); view(mc); mc.fillStyle = pr < 3 ? mix('#141c3c', P.fog, pr / 3) : P.fog; mc.fillRect(-4000, -3000, 8000, 6000); const tt = E.still ? 9000 : t; if (LOOK !== 'ink') for (let i = 0; i < 16; i++) { const x = ((hash('mi', i) * 2400 + tt * (.008 + i % 3 * .003)) % 2400) - 1200 + V.x * .35, y = (hash('mi', i + 40) - .5) * 1100 + V.y * .35; mc.globalAlpha = pr < 3 ? .1 + pr * .02 : .1; FX.put(mc, FX.cloud(i % 3), x, y, 720, 400); } mc.globalAlpha = 1;
     mc.globalCompositeOperation = 'destination-out'; const hole = (x, y, r, a) => { const g = mc.createRadialGradient(x, y, r * .25, x, y, r); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(.6, `rgba(0,0,0,${a * .8})`); g.addColorStop(1, 'rgba(0,0,0,0)'); mc.fillStyle = g; mc.fillRect(x - r, y - r, r * 2, r * 2); }, w = i => Math.sin(t / 1700 + i * 2) * 6;
     const gw = go && !night() ? go : null; pts.forEach((p, i) => { if (i < pts.length - 1 || !gw) hole(p[0], p[1] - 12, 165 + w(i), i < pts.length - 2 ? .72 : 1); if (i) for (const u of [.33, .66]) if (i < pts.length - 1 || !gw || gw.u > u) hole(...curve(pts[i - 1], p, u), 120, .8); }); const h = at(gw ? gw.u : 1); hole(h[0], h[1], 170, 1);
     const n = st.picks.length; if (st.at === null || st.at === undefined) { if (n < 5) for (let j = 0; j < 3; j++) { const [x, y] = xy(n + 1, j); hole(x, y, (hot === j ? 128 : 108) + w(j + 3), .97); hole((x * .6 + pts[pts.length - 1][0] * .4), (y * .6 + pts[pts.length - 1][1] * .4), 95, .45); } } else if (gw) hole(...xy(n + 1, st.at), 125, .97);
@@ -78,9 +78,9 @@ function wander(st, E) {
     if (go && !night()) { const a = pts[pts.length - 2], len = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1; folk.forEach((o, i) => { const u = Math.max(0, go.u * (1 + .5 * folk.length * 12 / len) - i * 12.5 / len); const v = Math.min(1, u), [x, y] = curve(a, p, v), [x2] = curve(a, p, Math.min(1, v + .02)); it.push([o, x, y + (i % 2 ? 4 : -2), u > 0 && u < 1 ? 'walk' : 'idle', x2 >= x ? 1 : -1, tt / 620 + i * .37]); }); }
     else { folk.forEach((o, i) => { const g = (i + .5) / folk.length * TAU + .5, r = 23; it.push([o, p[0] + Math.cos(g) * r, p[1] + Math.sin(g) * r * .52 + 3, i % 3 === 1 ? 'sit' : i % 3 ? 'talk' : 'idle', Math.cos(g) > 0 ? -1 : 1, tt / 2600 + i * .3]); }); }
     const fire = (!go || night()) && [p[0], p[1] + 3];
-    if (fire) { c.save(); c.globalCompositeOperation = 'lighter'; const R = 62 + Math.sin(tt / 130) * 3, g = c.createRadialGradient(fire[0], fire[1], 2, fire[0], fire[1], R); g.addColorStop(0, 'rgba(255,170,70,.62)'); g.addColorStop(.45, 'rgba(230,110,40,.24)'); g.addColorStop(1, 'rgba(200,80,30,0)'); c.fillStyle = g; c.fillRect(fire[0] - R, fire[1] - R, R * 2, R * 2); c.restore(); it.push([null, fire[0], fire[1]]); }
+    if (fire) { c.save(); c.globalCompositeOperation = 'lighter'; const R = 1 + Math.sin(tt / 130) * .04 + Math.sin(tt / 53) * .025; c.globalAlpha = .5; FX.put(c, FX.glow('#ff8a34'), fire[0], fire[1], 250 * R, 190 * R); c.globalAlpha = .75; FX.put(c, FX.glow('#ffb45a'), fire[0], fire[1] - 3, 92 * R); c.restore(); it.push([null, fire[0], fire[1]]); }
     it.sort((a, b) => a[2] - b[2]); for (const [o, x, y, pose, d, f] of it) {
-      if (!o) { ell(c, '#3a2a22', x, y, 8, 3); const w = Math.sin(tt / 90) * 1.4; poly(c, '#ff8c3a', x - 5, y, x + w, y - 15 - w, x + 5, y); poly(c, '#ffe08a', x - 2.6, y, x + w * .6, y - 8, x + 2.6, y); for (let j = 0; j < 5 && !E.still; j++) { const u = (t / 1900 + j / 5) % 1; c.globalAlpha = 1 - u; ell(c, '#ffc85a', x + Math.sin(u * 8 + j * 2) * 5, y - 12 - u * 34, 1); } c.globalAlpha = 1; continue; }
+      if (!o) { ell(c, '#3a2a22', x, y, 8, 3); const w = Math.sin(tt / 90) * 1.4; poly(c, '#ff8c3a', x - 5, y, x + w, y - 15 - w, x + 5, y); poly(c, '#ffe08a', x - 2.6, y, x + w * .6, y - 8, x + 2.6, y); for (let j = 0; j < 11 && !E.still; j++) { const u = (t / (1900 + j * 130) + j / 11) % 1; c.globalAlpha = (1 - u) * Math.min(1, u * 8); FX.put(c, FX.glow('#ffb24a'), x + Math.sin(u * 8 + j * 2) * (4 + u * 9) + u * 8, y - 10 - u * 58, 5.5 - u * 3); } c.globalAlpha = 1; continue; }
       const sp = o.beast ? beastS(0, s * 1.3, o.beast, pose === 'walk' ? f * 1.4 : 0, null, d) : folkS(0, +(s * z * (o.kid ? .68 : o.big ? 1.12 : 1)).toFixed(1), o, pose, f, pose === 'sit' ? null : o.it, d); stamp(c, sp, x, y);
     }
   }
@@ -89,7 +89,7 @@ function wander(st, E) {
     [['#2fd6a0', 0], ['#5a7cff', 1.7], ['#c46cff', 3.1]].forEach(([col, o], i) => { for (let k = 0; k < w; k++) { const x = (k - 2) / q, y = (H * (.05 + i * .035) + Math.sin(x / 210 + tt / 4200 + o) * 34 + Math.sin(x / 83 - tt / 3100 + o) * 13) * q, h = (90 + Math.sin(x / 57 + tt / 1700 + o) * 42) * q, g = sk.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, alpha(col, 0)); g.addColorStop(.3, alpha(col, .24 * a)); g.addColorStop(1, alpha(col, 0)); sk.fillStyle = g; sk.fillRect(k, y, 1, h); } });
     c.globalCompositeOperation = 'screen'; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(skyC, -2 / q, 0, w / q, h0 / q); c.globalCompositeOperation = 'source-over';
   }
-  function snow(t, W, H, a) { c.fillStyle = '#ffffff'; for (let i = 0; i < 130; i++) { const v = 1 + i % 4 * .5, x = (hash('fl', i) * W * 1.3 - t * .012 * v + Math.sin(t / 1300 + i) * 14) % W, y = (hash('fl', i + 300) * H + t * .022 * v) % H; c.globalAlpha = a * (.35 + v * .2); ell(c, '#ffffff', (x + W) % W, y, .7 + v * .42); } c.globalAlpha = 1; }
+  function snow(t, W, H, a) { c.fillStyle = '#ffffff'; for (let i = 0; i < 130; i++) { const v = 1 + i % 4 * .5 + (i % 17 === 0 ? 2.2 : 0), x = (hash('fl', i) * W * 1.3 - t * .012 * v + Math.sin(t / 1300 + i) * 14) % W, y = (hash('fl', i + 300) * H + t * .022 * v) % H; c.globalAlpha = a * (.35 + v * .2); if (v > 3) FX.put(c, FX.glow('#ffffff'), (x + W) % W, y, 15 + v * 3); else ell(c, '#ffffff', (x + W) % W, y, .7 + v * .42); } c.globalAlpha = 1; }
   // What follows. One light for each stop, keeping its distance down the path; a little nearer every time. On the last night they stand around the camp.
   function guests(t, pts) {
     const L = trail3(D, st.picks), n = st.picks.length, tt = E.still ? 0 : t; if (!L.length) return;
@@ -104,7 +104,7 @@ function wander(st, E) {
   }
   function signs(t) { // the places you could walk to, glowing through the mist
     const n = st.picks.length; if (n > 4 || st.at !== null && st.at !== undefined) return; const list = listAt(n), W = innerWidth, dp = E.cv.width / W; near = [];
-    list.forEach((o, j) => { const [x, y] = xy(n + 1, j), col = night() ? CALL[o.f].col : '#ffd98a', on = hot === j, R = (on ? 52 : 40) + (E.still ? 0 : Math.sin(t / 500 + j * 2) * 4); c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(x, y - 2, 6, x, y - 2, R); g.addColorStop(0, alpha(col, on ? .5 : .3)); g.addColorStop(1, alpha(col, 0)); c.fillStyle = g; c.fillRect(x - R, y - R - 2, R * 2, R * 2); c.restore();
+    list.forEach((o, j) => { const [x, y] = xy(n + 1, j), col = night() ? CALL[o.f].col : '#ffd98a', on = hot === j, R = (on ? 52 : 40) + (E.still ? 0 : Math.sin(t / 500 + j * 2) * 4); c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(x, y - 2, 6, x, y - 2, R); g.addColorStop(0, alpha(col, on ? .5 : .3)); g.addColorStop(1, alpha(col, 0)); c.fillStyle = g; c.fillRect(x - R, y - R - 2, R * 2, R * 2); c.globalAlpha = (on ? .75 : .42) + (E.still ? 0 : Math.sin(t / 700 + j * 2.2) * .1); FX.put(c, FX.glow(col), x, y - 44, on ? 46 : 34, on ? 260 : 200); c.restore();
       c.save(); c.translate(x, y); c.scale(on ? 1.5 : 1.3, on ? 1.5 : 1.3); landmark(c, 0, 0, o.i, palOf(0), 1); c.restore();
       c.strokeStyle = alpha(col, on ? 1 : .75); c.lineWidth = (on ? 3 : 1.8) / cam.z; c.beginPath(); c.ellipse(x, y + 9, 25, 12, 0, 0, TAU); c.stroke();
       const X = (x - cam.x) * cam.z + W / 2, Y = (y - cam.y) * cam.z + innerHeight / 2; near.push([X, Y]); c.save(); c.setTransform(dp, 0, 0, dp, 0, 0); c.font = `700 ${W < 700 ? 14 : 18}px Eczar, Georgia, serif`; c.lineJoin = 'round'; const s = o.pl || o.n, w = c.measureText(s).width / 2, LX = Math.max(w + 8, Math.min(W - w - 8, X)), LY = Y + 34 * cam.z; c.textAlign = 'center'; c.strokeStyle = 'rgba(8,12,28,.85)'; c.lineWidth = 5; c.strokeText(s, LX, LY); c.fillStyle = on ? '#fff' : '#ffeecb'; c.fillText(s, LX, LY); c.restore(); });
@@ -114,7 +114,7 @@ function wander(st, E) {
   // ---- Words ----
   function show(html, wide) {
     panel.innerHTML = html; panel.className = wide ? 'wide' : ''; panel.hidden = false; panel.scrollTop = 0; hot = -1;
-    head.innerHTML = `<b>Nomadic Age</b><span>${LEGS[Math.min(4, st.picks.length)]}</span>`; const T = lines(); song.innerHTML = T.map(x => `<p>${x}</p>`).join('');
+    head.innerHTML = `<b>Nomadic Age</b><span>${LEGS[Math.min(4, st.picks.length)]}</span><span class="way" aria-hidden="true">${[0, 1, 2, 3, 4].map(i => `<i class="${i <= st.picks.length ? 'on' : ''}"></i>`).join('')}</span>`; const T = lines(); song.innerHTML = T.map(x => `<p>${x}</p>`).join('');
     panel.querySelectorAll('[data-j]').forEach(b => { const j = +b.dataset.j; b.onmouseenter = b.onfocus = () => { hot = j; }; b.onmouseleave = () => { hot = -1; }; }); aim(); panel.focus({ preventScroll: true });
   }
   const lines = () => { const l = st.picks.map((p, i) => i < 3 ? D.stops[i][p[0]].o[p[1]][3].replace(/\{who\}/g, D.names[i]) : i < 4 ? D.valleys[p].s : trail3(D, st.picks)[p].s); return l; };
@@ -123,26 +123,26 @@ function wander(st, E) {
     return `<div class="behind"><span class="dots">${L.map(g => E.dot(g.f)).join('')}</span><p>${g.tr} ${n === 1 ? 'Something is following you.' : n === 2 ? 'That makes two of them.' : 'There are three of them now, and they are getting closer.'}</p></div>`;
   };
   function crossroads() {
-    const n = st.picks.length, l = listAt(n);
-    if (n === 4) show(`<h2>${SINCE[4]}</h2><p>${LASTNIGHT}</p><p class="ask">Who do you let in? What it gives you goes with your people through every age.</p><div class="omens">${l.map((g, j) => `<button class="disc" data-j="${j}" style="background:${CALL[g.f].col}"><small>${g.pl}</small><i>${g.om}</i><b>${g.n}</b><span>${g.d}</span></button>`).join('')}</div>`, 1);
+    const n = st.picks.length, l = listAt(n); SFX.play('snow_wind', { delay: n ? .6 : 0 });
+    if (n === 4) show(`<h2>${SINCE[4]}</h2><p>${LASTNIGHT}</p><p class="ask">Who do you let in? What it gives you goes with your people through every age.</p><div class="omens">${l.map((g, j) => `<button class="disc" data-j="${j}" style="--c:${CALL[g.f].col};--n:${j}"><span class="em">${E.ic(g.f)}</span><small>${g.pl}</small><i>${g.om}</i><b>${g.n}</b><span>${g.d}</span></button>`).join('')}</div>`, 1);
     else show(`<h2>${n ? SINCE[n] : OPENING[0]}</h2>${n ? n < 4 ? behind() : '' : `<p>${OPENING[1]}</p>`}<p class="ask">${n < 3 ? 'Something ahead, three ways. Where do you walk?' : 'Three valleys, green to the edges. Where do you stop walking?'}</p><div class="ways">${l.map((s, j) => `<button class="opt" data-j="${j}"><span class="dots">${(n < 3 ? [...new Set(s.o.map(o => o[2]))] : [s.f]).map(E.dot).join('')}</span><span><b>${s.n}</b><small>${s.om}</small>${n === 3 ? `<small class="gain">${E.effText(s.e)}</small>` : ''}</span></button>`).join('')}</div>`, 1);
     panel.querySelectorAll('[data-j]').forEach(b => b.onclick = () => walk(+b.dataset.j));
   }
-  function walk(j) { st.at = j; E.save(st); hot = -1; if (E.still) return arrive(); panel.hidden = true; go = { u: 0, ms: 3000, t0: 0 }; aim(); }
+  function walk(j) { st.at = j; E.save(st); hot = -1; if (E.still) return arrive(); SFX.play('nomad_step'); panel.hidden = true; go = { u: 0, ms: 3000, t0: 0 }; aim(); }
   function arrive() {
     const n = st.picks.length, o = listAt(n)[st.at], who = D.names[n];
     if (n === 4) { show(`<h2>${o.pl}</h2><p>${fill(o.x, who)}</p><div class="fl gift">${E.dot(o.f)}<span><b>${o.n}</b>${o.d}.</span></div><button class="go" id="wgo">Carry it with you</button>`); panel.querySelector('#wgo').onclick = () => take(st.at); }
     else if (n < 3) { show(`<h2>${o.n}</h2><p>${fill(o.x, who)}</p><div class="opts">${o.o.map((x, i) => `<button class="opt" data-o="${i}">${E.dot(x[2])}<span><b>${fill(x[0], who)}</b><small>${E.effText(x[1])}</small></span></button>`).join('')}</div>`); panel.querySelectorAll('[data-o]').forEach(b => b.onclick = () => take([st.at, +b.dataset.o])); }
     else { show(`<h2>${o.n}</h2><p>${o.x}</p><div class="fl">${E.effText(o.e)}</div><button class="go" id="wgo">Stop here</button>`); panel.querySelector('#wgo').onclick = () => take(st.at); }
   }
-  function take(p) { st.picks.push(p); st.at = null; folk = cast(); E.save(st); next(); }
+  function take(p) { SFX.play('nomad_choose'); st.picks.push(p); st.at = null; folk = cast(); E.save(st); next(); }
   function next() {
     if (st.picks.length < 5) return crossroads(); const T = taleOf(st.seed, st.f, st.picks), g = GIFTS.find(g => g.id === T.gift);
     show(`<h2>The song of the ${st.clan} family</h2><div class="verse">${T.song.map(x => `<p>${x}</p>`).join('')}</div><div class="fl gift">${E.dot(g.f)}<span><b>${g.n}</b>${g.d}.</span></div><button class="go" id="wgo">Light the first fire</button>`); song.innerHTML = '';
     panel.querySelector('#wgo').onclick = () => { if (!live) return; live = false; el.hidden = true; off(); E.done(T, scene, () => ({ ...cam }), xy(4, choice(3))); };
   }
   const key = e => { if (e.ctrlKey || e.metaKey || e.altKey || !/^[1-9]$/.test(e.key) || panel.hidden) return; const b = panel.querySelectorAll('[data-j],[data-o]')[e.key - 1]; if (b) b.click(); };
-  const tap = e => { if (go) { go.t0 = -1e9; return; } if (!near || panel.hidden || st.at !== null && st.at !== undefined) return; const j = near.findIndex(p => Math.hypot(p[0] - e.clientX, p[1] - e.clientY) < 46); const b = j >= 0 && panel.querySelector(`[data-j="${j}"]`); if (b) { b.focus(); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); hot = j; } };
+  const tap = e => { if (go) { SFX.stop('nomad_step'); go.t0 = -1e9; return; } if (!near || panel.hidden || st.at !== null && st.at !== undefined) return; const j = near.findIndex(p => Math.hypot(p[0] - e.clientX, p[1] - e.clientY) < 46); const b = j >= 0 && panel.querySelector(`[data-j="${j}"]`); if (b) { b.focus(); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); hot = j; } };
   const rs = () => { if (live) aim(); }; function off() { removeEventListener('keydown', key); E.cv.removeEventListener('pointerup', tap); removeEventListener('resize', rs); }
   addEventListener('keydown', key); E.cv.addEventListener('pointerup', tap); addEventListener('resize', rs);
   el.hidden = false; if (st.at === undefined) st.at = null; st.at !== null ? arrive() : next(); return frame;

@@ -29,22 +29,10 @@ const LOOKS = {
     pal: [{ grass: '#93b94f', forest: '#5d9447', water: '#3795ab', hill: '#b9a85a' }, { grass: '#c3b254', water: '#2a9891' }, { grass: '#7fa263', water: '#336391' }, { water: '#1f708c' }],
     cold: { grass: '#dbe6e0', forest: '#b4cbbd', hill: '#d6d6c6', marsh: '#bccfc6', water: '#6aa9ba', tree2: '#6f9a86', tree: '#4a7566', road: '#b39a6c' },
     pen: c => c,
-    ground(c, L, P, a, G, o) {
-      const { wet, wide, land, all } = G, W = L.loops(wet);
-      if (wet.size) { trace(c, W); c.fillStyle = shade(P.water, .2); c.fill(); c.strokeStyle = shade(P.water, .2); c.lineWidth = 2; c.stroke(); c.save(); c.clip(); const V = L.loops(wide), deep = new Set([...wide].filter(k => nbs(k).every(n => wide.has(n) || !all.has(n)))); [[.2, .08], [.4, .0]].forEach(([d, v]) => { trace(c, V.map(l => inset(l, d * S))); c.fillStyle = alpha(mix(shade(P.water, v), P.water, 0), .75); c.fill(); }); if (deep.size) for (const [d, v] of [[-.18, -.07], [.12, -.15]]) { trace(c, L.loops(deep).map(l => inset(l, d * S))); c.fillStyle = alpha(hex(rgbOf(shade(P.water, v))), .7); c.fill(); } c.restore(); }
-      const D = L.loops(land); trace(c, D); c.lineJoin = 'round'; c.save(); c.translate(0, 9); c.strokeStyle = 'rgba(255,255,255,.2)'; c.lineWidth = 15; c.stroke(); c.strokeStyle = 'rgba(255,255,255,.62)'; c.lineWidth = 4.5; c.stroke(); c.fillStyle = c.strokeStyle = shade(P.hill, -.45); c.lineWidth = 1; c.fill(); c.stroke(); c.restore();
-      for (const k of land) { const [x, y] = pxk(k); hexPath(c, x, y, S * .9); c.fillStyle = P[L.T[k]]; c.fill(); }
-      const gs = comps([...land], k => L.T[k]).map(g => ({ g, l: L.loops(g.set) })); for (const { g, l } of gs) { trace(c, l); c.fillStyle = c.strokeStyle = P[g.id]; c.lineWidth = 1.5; c.fill(); c.stroke(); }
-      trace(c, D); c.save(); c.clip(); for (const w of [20, 13, 7]) for (const { g, l } of gs) { trace(c, l); c.strokeStyle = alpha(hex(rgbOf(P[g.id])), .2); c.lineWidth = w; c.stroke(); } // one kind of land fades into the next
-      for (const k of land) { const [x, y] = pxk(k), R = seeded(k, 31), b = P[L.T[k]]; for (let i = 0; i < 9; i++) { const X = x + (R() - .5) * S * 2.1, Y = y + (R() - .5) * S * 2, w = 7 + R() * 17, u = R(); c.globalAlpha = .13 + R() * .12; ell(c, shade(b, u < .5 ? .26 : -.24), X, Y, w, w * .34); } c.globalAlpha = 1; }
-      trace(c, D); c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,225,.3)'; c.stroke(); c.restore();
-    },
-    tree(c, x, y, s, P, kind, v) { tree(c, x, y, s, P, kind, v); }, peak: (c, x, y, w, h, P, sn) => peak(c, x, y, w, h, P, sn), mound: (c, x, y, w, h, P, v) => mound(c, x, y, w, h, shade(P.hill, v)),
-    fog(c, a, P, r, wrap) {
-      if (a === 3) return rhumb(c, P, wrap, '#2a6a80', '#3b8298');
-      for (let i = 0; i < 160; i++) { const x = r() * FT, y = r() * FT, s = 12 + r() * 26, al = .5 + r() * .5, w = 2 + r() * 3, g = Math.PI * (.9 + r() * .3); wrap(() => { c.strokeStyle = alpha(P.fog2, al); c.lineWidth = w; c.beginPath(); c.arc(x, y, s, g, TAU); c.arc(x + s * 1.7, y, s * .7, Math.PI, Math.PI * 1.9); c.stroke(); }); }
-    },
-    veil: mist,
+    ground: (c, L, P, a, G) => landscape(c, L, P, a, G),
+    tree: (c, x, y, s, P, kind, v, a, bare) => tree(c, x, y, s, P, kind, v, a, bare), peak: (c, x, y, w, h, P, sn, a) => peak(c, x, y, w, h, P, sn, a), mound: (c, x, y, w, h, P, v) => mound(c, x, y, w, h, shade(P.hill, v), P.tree2),
+    fog: unknown,
+    veil(c, a, P, ks, seen) { fray(c, ks, seen); banks(c, a, ks, seen); },
   },
   ink: {
     n: 'By their own hand', x: 'Each age draws its own map. Ochre on hide, then black-figure clay, then painted vellum, then an engraved sea chart. Turning the age changes the artist too.',
@@ -68,7 +56,7 @@ const LOOKS = {
       for (const g of comps([...land], k => L.T[k])) { const l = L.loops(g.set), b = P[g.id]; trace(c, l); c.fillStyle = c.strokeStyle = b; c.lineWidth = 1.4; c.fill(); c.stroke(); c.save(); c.clip(); // pigment pools at the edge of a wash
         for (const [w, al] of [[16, .14], [8, .2], [3, .3]]) { c.strokeStyle = alpha(hex(rgbOf(shade(b, -.3))), al); c.lineWidth = w; c.stroke(); } for (const k of g.cells) { const [x, y] = pxk(k), R = seeded(k, 31); for (let i = 0; i < 5; i++) { c.globalAlpha = .1; ell(c, i % 2 ? '#ffffff' : P.pen, x + (R() - .5) * S * 1.9, y + (R() - .5) * S * 1.8, 8 + R() * 15, 5 + R() * 9); } c.globalAlpha = .3; for (let i = 0; i < (a === 0 ? 14 : 6); i++) ell(c, P.pen, x + (R() - .5) * S * 2, y + (R() - .5) * S * 2, .5 + R() * .5); c.globalAlpha = 1;
           if (g.id === 'dry' || g.id === 'marsh') for (let i = 0; i < 4; i++) { const X = x + (R() - .5) * S * 1.4, Y = y + (R() - .5) * S * 1.3; line(c, alpha(P.pen, .4), 1, X - 7, Y, X + 7, Y); } } c.restore(); if (a > 1) { trace(c, l); c.strokeStyle = alpha(P.pen, .22); c.lineWidth = .8; c.stroke(); } }
-      trace(c, D); c.strokeStyle = pen; c.lineWidth = [3, 2.6, 2, 1.5][a]; c.stroke(); if (a === 3) for (const l of D) for (let i = 0; i < l.length; i++) { const p = l[i], n = l[(i + 1) % l.length]; for (const t of [0, .33, .66]) { const x = p[0] + (n[0] - p[0]) * t, y = p[1] + (n[1] - p[1]) * t, m = Math.hypot(n[0] - p[0], n[1] - p[1]) || 1, ox = (n[1] - p[1]) / m; line(c, alpha(P.pen, .5), .8, x, y, x + (ox > 0 ? 7 : -7), y); } }
+      trace(c, D); c.save(); c.clip(); sweeps(c, land, .55); c.restore(); trace(c, D); c.strokeStyle = pen; c.lineWidth = [3, 2.6, 2, 1.5][a]; c.stroke(); if (a === 3) for (const l of D) for (let i = 0; i < l.length; i++) { const p = l[i], n = l[(i + 1) % l.length]; for (const t of [0, .33, .66]) { const x = p[0] + (n[0] - p[0]) * t, y = p[1] + (n[1] - p[1]) * t, m = Math.hypot(n[0] - p[0], n[1] - p[1]) || 1, ox = (n[1] - p[1]) / m; line(c, alpha(P.pen, .5), .8, x, y, x + (ox > 0 ? 7 : -7), y); } }
     },
     tree(c, x, y, s, P, kind, v, a) {
       const k = P.pen; if (a === 0) { c.lineCap = 'round'; line(c, k, s * .1, x, y, x, y - s * .85); for (const [h, w] of [[.35, .34], [.55, .28], [.74, .2]]) { line(c, v > 0 ? k : P.tree2, s * .085, x - s * w, y - s * (h + w * .7), x, y - s * h, x + s * w, y - s * (h + w * .7)); } c.lineCap = 'butt'; }
@@ -90,7 +78,7 @@ const LOOKS = {
       else if (a === 1) for (let y = 60; y < FT; y += 240) for (let x = 0; x < FT; x += 40) line(c, col, 3.4, x, y + 30, x, y, x + 30, y, x + 30, y + 22, x + 12, y + 22, x + 12, y + 11, x + 20, y + 11, x + 20, y + 11), line(c, col, 3.4, x, y + 30, x + 40, y + 30);
       else for (let i = 0; i < 15; i++) { const x = r() * FT, y = r() * FT, g = r() * TAU, q = 1 + r() * .6; wrap(() => { c.save(); c.translate(x, y); c.rotate(g); c.scale(q, q); c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.moveTo(-60, 0); c.bezierCurveTo(-30, -40, 0, 40, 30, 0); for (let t = 0; t < 9; t += .3) c.lineTo(40 + Math.cos(t + 3.1) * (11 - t), Math.sin(t + 3.1) * (11 - t)); c.stroke(); for (const [u, v] of [[-38, -20], [-18, 6], [4, 20], [18, 4]]) ell(c, col, u, v, 6, 3); c.restore(); }); } c.lineCap = 'butt';
     },
-    veil: mist,
+    veil: (c, a, P, ks, seen) => fray(c, ks, seen),
   },
   pap: {
     n: 'Paper lantern', x: 'Cut paper stacked in layers at dusk, lit from inside by your own people. Wild country stays dim. Every space you build glows, so the map gets brighter as you grow.',
@@ -110,7 +98,7 @@ const LOOKS = {
       for (const g of of('forest')) { const l = L.loops(g.set); sheet(l.map(q => inset(q, 1)), P.forest, 3); sheet(l.map(q => inset(q, S * .24)), shade(P.forest, .07), 2.4); }
       for (const g of of('hill')) { const l = L.loops(g.set); [[.03, 0, 3.5], [.24, .08, 3.2], [.46, .16, 3]].forEach(([d, v, h]) => sheet(l.map(q => inset(q, S * d)), shade(P.hill, v), h)); }
       for (const g of of('mtn')) { const l = L.loops(g.set); [[.0, -.12, 4], [.18, -.02, 4], [.38, .1, 4]].forEach(([d, v, h]) => sheet(l.map(q => inset(q, S * d)), shade(P.mtn, v), h)); }
-      const K9 = [...land]; for (const k of K9) { const [x, y] = pxk(k), R = seeded(k, 31); for (let i = 0; i < 7; i++) { const X = x + (R() - .5) * S * 2, Y = y + (R() - .5) * S * 1.8, g = R() * 3; line(c, i % 2 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,20,.07)', 1, X, Y, X + Math.cos(g) * 6, Y + Math.sin(g) * 6); } }
+      trace(c, D); c.save(); c.clip(); sweeps(c, land, .5); c.restore(); const K9 = [...land]; for (const k of K9) { const [x, y] = pxk(k), R = seeded(k, 31); for (let i = 0; i < 7; i++) { const X = x + (R() - .5) * S * 2, Y = y + (R() - .5) * S * 1.8, g = R() * 3; line(c, i % 2 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,20,.07)', 1, X, Y, X + Math.cos(g) * 6, Y + Math.sin(g) * 6); } }
     },
     tree(c, x, y, s, P, kind, v) {
       const sh = f => { c.save(); c.translate(s * .12, s * .13); f('rgba(6,8,28,.3)'); c.restore(); }, col = shade(kind === 'round' ? P.tree2 : P.tree, v * .13 + .04), dk = shade(kind === 'round' ? P.tree2 : P.tree, v * .13 - .16);
@@ -129,7 +117,6 @@ const LOOKS = {
   },
 };
 function rhumb(c, P, wrap, d, l) { for (const [X, Y] of [[FT * .25, FT * .25], [FT * .75, FT * .75]]) for (const [u, v] of [[1, 0], [0, 1], [1, 1], [1, -1], [2, 1], [1, 2], [2, -1], [1, -2]]) wrap(() => line(c, alpha(P.fog2, .8), 1.2, X - u * FT, Y - v * FT, X + u * FT, Y + v * FT)); for (const [X, Y] of [[FT * .25, FT * .25], [FT * .75, FT * .75]]) for (let i = 0; i < 8; i++) { const g = i * TAU / 8, r = i % 2 ? 26 : 44; poly(c, i % 2 ? d : l, X, Y, X + Math.cos(g - .28) * 11, Y + Math.sin(g - .28) * 11, X + Math.cos(g) * r, Y + Math.sin(g) * r, X + Math.cos(g + .28) * 11, Y + Math.sin(g + .28) * 11); } }
-function mist(c, a, P, ks) { const f = P.fog; for (const k of ks) { const [x, y] = pxk(k), g = c.createRadialGradient(x, y, S * .5, x, y, S * 1.42); g.addColorStop(0, alpha(f, .95)); g.addColorStop(.55, alpha(f, .62)); g.addColorStop(1, alpha(f, 0)); c.fillStyle = g; c.beginPath(); c.arc(x, y, S * 1.42, 0, TAU); c.fill(); } }
 
 let LOOK = 'dio'; const LK = () => LOOKS[LOOK], PALS = {};
 const palOf = a => PALS[LOOK + a] || (PALS[LOOK + a] = { ...AGES[a].pal, ...LK().pal[a] });
@@ -139,7 +126,7 @@ const KINDS = [['round', 'pine'], ['cypress', 'round'], ['pine', 'pine'], ['roun
 const bend = (A, B, e) => { const [x1, y1] = pxk(A), [x2, y2] = pxk(B), R = seeded(e); return [x1, y1 + 4, (x1 + x2) / 2 + (R() - .5) * 14, (y1 + y2) / 2 + 4 + (R() - .5) * 14, x2, y2 + 4]; }; // how a road curves, for the painter and for whoever walks it
 // ---- Painting a map. M: {age, cells, trail, road, rivals, R}; keys: which cells to paint ----
 function paint(c, M, keys, o = {}) {
-  const a = M.age, z = LOOK, K9 = LK(), P = M.res && isWinter(M) ? coldPal(a) : palOf(a), C = M.cells, list = keys.map(k => [k, C[k]]).filter(e => e[1] && (e[1].seen || o.all)).sort((p, q) => p[1].r - q[1].r || p[1].q - q[1].q), ks = list.map(e => e[0]), has = new Set(ks);
+  const a = M.age, z = LOOK, dio = z === 'dio', K9 = LK(), P = M.res && isWinter(M) ? coldPal(a) : palOf(a), C = M.cells, list = keys.map(k => [k, C[k]]).filter(e => e[1] && (e[1].seen || o.all)).sort((p, q) => p[1].r - q[1].r || p[1].q - q[1].q), ks = list.map(e => e[0]), has = new Set(ks);
   const L = layout(ks, C, o.all), q = K9.pen(c, a, P), items = [], put = (y, f) => items.push([y, items.length, f]); c.lineJoin = 'round';
   const wet = new Set(ks.filter(k => C[k].t === 'water')), wide = new Set(wet); for (const k of wet) for (const n of nbs(k)) if (!has.has(n)) wide.add(n);
   const same = (p, r) => Math.abs(p[0] - r[0]) + Math.abs(p[1] - r[1]) < 1;
@@ -154,20 +141,28 @@ function paint(c, M, keys, o = {}) {
   const curve = (x1, y1, mx, my, x2, y2) => { c.beginPath(); c.moveTo(x1, y1); c.quadraticCurveTo(mx, my, x2, y2); c.stroke(); }, foam = z === 'ink' && a === 3 ? P.pen : '#ffffff';
   for (const e in M.trail || {}) { const n = M.trail[e]; if (M.road && M.road[e]) continue; seg(e, (x1, y1, mx, my, x2, y2, w) => { c.setLineDash(w ? [2, 9] : n >= 3 ? [] : n === 2 ? [7, 5] : [2, 8]); c.strokeStyle = w ? alpha(foam, .5) : alpha(P.road, n >= 3 ? .85 : .7); c.lineWidth = w ? 2 : Math.min(5.5, 1.6 + n * .8); curve(x1, y1, mx, my, x2, y2); }); }
   c.setLineDash([]);
-  const RD = Object.keys(M.road || {});
+  const RD = Object.keys(M.road || {}); if (dio) for (const e of RD) seg(e, (x1, y1, mx, my, x2, y2, w) => { if (w) return; c.strokeStyle = 'rgba(44,34,88,.22)'; c.lineWidth = 10; curve(x1 + 2, y1 + 2.6, mx + 2, my + 2.6, x2 + 2, y2 + 2.6); });
   for (const ps of [0, 1, 2]) for (const e of RD) seg(e, (x1, y1, mx, my, x2, y2, w) => { if (w) { if (ps) return; c.setLineDash([9, 7]); c.strokeStyle = alpha(foam, .75); c.lineWidth = 2.6; } else { c.setLineDash(ps === 2 ? [2.5, 6] : []); c.strokeStyle = ps === 0 ? (z === 'ink' ? P.pen : shade(P.road, -.45)) : ps === 1 ? P.road : shade(P.road, -.2); c.lineWidth = [z === 'ink' ? 7.4 : 9, z === 'ink' ? 5.4 : 6.4, 1.6][ps]; } curve(x1, y1, mx, my, x2, y2); });
-  c.setLineDash([]); c.lineCap = 'butt';
+  c.setLineDash([]); if (dio) for (const e of RD) seg(e, (x1, y1, mx, my, x2, y2, w) => { if (w) return; c.strokeStyle = alpha(lit(P.road, .7), .6); c.lineWidth = 1.6; curve(x1 - 1.4, y1 - 2, mx - 1.4, my - 2, x2 - 1.4, y2 - 2); }); c.lineCap = 'butt';
   // Borders run round a whole country, not round each space
   const borders = thin => { for (const g of comps(ks, k => C[k].own === undefined || C[k].own === null || C[k].own === 0 && !M.rivals.some(r => r.id === 0) ? null : 'o' + C[k].own)) { const own = C[g.cells[0]].own, col = own === 'p' ? P.bord || P.acc : (M.rivals.find(r => r.id === own) || { col: '#888888' }).col, l = yard(g.set, S * .05, .2).map(soften); trace(c, l.map(v => inset(v, 5))); c.strokeStyle = alpha(col, .2); c.lineWidth = 10; if (!thin) c.stroke(); trace(c, l); c.strokeStyle = z === 'ink' ? alpha(P.pen, .55) : 'rgba(10,14,20,.45)'; c.lineWidth = 6; if (!thin) c.stroke(); c.strokeStyle = col; c.lineWidth = 3.2; if (z === 'ink' && a !== 1) c.setLineDash([11, 4]); c.stroke(); c.setLineDash([]); } };
   if (!o.noborder) borders();
   // Nature. Woods, ranges and hills run on across the seams between their spaces
   const d = [1.2, .95, .8, .62][a], kinds = KINDS[a], few = z === 'ink' ? .72 : 1, big = z === 'ink' ? 1.18 : 1, wild = k => !C[k].b;
-  const plant = (X, Y, s, kind, v) => { if (LIVE) { LIVE.solid(X, Y, s * .6, s * .7); LIVE.solid(X, Y, s * .25, s); } put(Y, () => K9.tree(c, X, Y, s * big, P, kind, v, a)); }, hump = (X, Y, w, h, v) => { if (LIVE && z !== 'pap') { LIVE.solid(X, Y, w * 1.7, h * .5); LIVE.solid(X, Y, w, h * .95); } put(Y, () => K9.mound(c, X, Y, w, h, P, v, a)); }, rise = (X, Y, w, h, sn) => { if (LIVE) for (const t of [.25, .5, .75, .95]) LIVE.solid(X, Y, w * 1.15 * (1.1 - t), h * t); put(Y, () => K9.peak(c, X, Y, w, h, P, sn, a)); };
+  const plant = (X, Y, s, kind, v) => { if (LIVE) { LIVE.solid(X, Y, s * .6, s * .7); LIVE.solid(X, Y, s * .25, s); } if (dio) { v = Math.max(-1, Math.min(1, v * .7 + sweep(X, Y) * .8)); put(-1e5, () => treeShade(c, X, Y, s)); } put(Y, () => K9.tree(c, X, Y, s * big, P, kind, v, a, dio)); }, hump = (X, Y, w, h, v) => { if (LIVE && z !== 'pap') { LIVE.solid(X, Y, w * 1.7, h * .5); LIVE.solid(X, Y, w, h * .95); } if (dio) { w *= 1.18; h *= 1.22; put(-1e5, () => hillShade(c, X, Y, w, h)); } put(Y, () => K9.mound(c, X, Y, w, h, P, v, a)); }, rise = (X, Y, w, h, sn) => { if (LIVE) for (const t of [.25, .5, .75, .95]) LIVE.solid(X, Y, w * 1.15 * (1.1 - t), h * t); if (dio) { w *= 1.2; h *= 1.22; } if (dio) put(-1e5, () => peakShade(c, X, Y, w, h)); put(Y, () => K9.peak(c, X, Y, w, h, P, sn, a)); };
   for (const [k, e] of list) {
     const [x, y] = pxk(k), R = seeded(k), t = e.t, busy = !!(e.b || e.mark || e.site), g = mate[k], N = nbs(k), open = i => !(g && g.set.has(N[i])); // open: no neighbour of our own kind on that side
     const ring = m => { const out = []; for (let i = 0; i < m; i++) { const h = R() * TAU, r = (busy ? .74 + R() * .14 : Math.sqrt(R()) * .84) * S, side = Math.round(h / (TAU / 6)) % 6; if (busy && !open(side)) continue; out.push([x + Math.cos(h) * r * .9, y + Math.sin(h) * r * .86 + 5]); } return out; }, one = () => ring(1)[0] || [x, y - S * .8];
-    if (t === 'forest') ring(((busy ? 7 : 10) / d + 1) * few | 0).forEach(([X, Y]) => plant(X, Y, (17 + R() * 7) * d, R() < .6 ? kinds[0] : kinds[1], R() * 2 - 1));
-    else if (t === 'mtn') { if (busy) { if (open(4)) rise(x - 16, y - 12, 26, 26, 1); if (open(5)) rise(x + 15, y - 14, 26, 30, 1); } else if (a < 3) { rise(x + 8, y - 4, 42, 42 + R() * 9, 1); rise(x - 13, y + 10, 38, 33 + R() * 8, a !== 1); rise(x + 14, y + 20, 28, 20, 0); } else [[8, -14, 26, 28], [-14, -4, 26, 30], [16, 5, 28, 30], [-6, 16, 28, 26]].forEach(([u, v, w, h]) => rise(x + u, y + v, w, h, 1)); }
+    if (dio && t !== 'mtn' && t !== 'hill') {
+      if (t === 'forest') { const n = Math.round((busy ? 8 : 24) / d ** 1.3), m = [ring(1)[0], ring(1)[0]]; ring(n).forEach(([X, Y], i) => { const g = !busy && i % 3 && m[i % 2]; if (g) { X += (g[0] - X) * .3; Y += (g[1] - Y) * .3; } plant(X, Y, (12 + R() ** 1.4 * 15) * d, R() < .6 ? kinds[0] : kinds[1], R() * 2 - 1); }); }
+      else if (t === 'marsh') { for (let i = 0; i < 4; i++) { const [X, Y] = one(); pool(c, X, Y - 3, 8 + R() * 6, P); } ring(busy ? 6 : 11).forEach(([X, Y], i) => put(Y, () => reeds(c, X, Y, 11 * d, P, i))); if (!busy && R() < .5) { const [X, Y] = one(); plant(X, Y, 15 * d, 'round', R() * 2 - 1); } }
+      else if (t === 'dry') { dunes(c, x, y, k, P, a, busy, ring); if (!busy && a % 2 && R() < .4) { const [X, Y] = one(); plant(X, Y, 21 * d, 'palm', R()); } }
+      else if (t === 'snow') { ring(5).forEach(([X, Y]) => drift(c, X, Y, 8 + R() * 9)); ring(5).forEach(([X, Y]) => { const s = (12 + R() * 7) * d; put(-1e5, () => treeShade(c, X, Y, s)); put(Y, () => K9.tree(c, X, Y, s, { ...P, tree: '#7d9aa0' }, 'pine', R(), a, 1)); }); }
+      else if (t === 'grass') { meadow(c, x, y, k, P, a, busy, ring); if (!busy) { const n = R() < .5 ? 1 + (R() * 3 | 0) : 0; if (n) { const [X, Y] = one(); for (let i = 0; i < n; i++) plant(X + i * 9 - 6, Y + (i % 2) * 6, (12 + R() * 9) * d, R() < .75 ? 'round' : kinds[0], R() * 2 - 1); } } }
+      else if (a === 3 && !busy && R() < .05) { ell(q, '#16475a', x, y, 13, 6); poly(q, '#16475a', x + 10, y, x + 20, y - 8, x + 18, y + 1); smoke(q, x - 6, y - 9, 1.6); }
+    }
+    else if (t === 'forest') ring(((busy ? 7 : 10) / d + 1) * few | 0).forEach(([X, Y]) => plant(X, Y, (17 + R() * 7) * d, R() < .6 ? kinds[0] : kinds[1], R() * 2 - 1));
+    else if (t === 'mtn') { if (busy) { if (open(4)) rise(x - 16, y - 12, 26, 26, 1); if (open(5)) rise(x + 15, y - 14, 26, 30, 1); } else if (a < 3 || dio) { const m = a < 3 ? 1 : .86; rise(x + 8, y - 4, 42 * m, (42 + R() * 9) * m, 1); rise(x - 13, y + 10, 38 * m, (33 + R() * 8) * m, a !== 1); rise(x + 14, y + 20, 28 * m, 20 * m, 0); } else [[8, -14, 26, 28], [-14, -4, 26, 30], [16, 5, 28, 30], [-6, 16, 28, 26]].forEach(([u, v, w, h]) => rise(x + u, y + v, w, h, 1)); }
     else if (t === 'hill') { if (!busy) { hump(x + 11, y - 5, 22, 15, -.04); hump(x - 11, y + 8, 23, 17, .06); hump(x + 13, y + 20, 18, 11, .1); } else { if (open(4)) hump(x - 17, y - 13, 15, 10, .06); if (open(5)) hump(x + 17, y - 14, 15, 10, .06); } ring(2).forEach(([X, Y]) => plant(X, Y, 11 * d, kinds[0], 0)); }
     else if (t === 'marsh') { for (let i = 0; i < 3; i++) { const [X, Y] = one(); ell(c, alpha(P.water, .55), X, Y - 3, 11, 4.5); } ring(9).forEach(([X, Y]) => put(Y, () => { line(c, z === 'ink' ? P.pen : shade(P.tree, .1), 1.3, X, Y, X + 1.5, Y - 9 * d); ell(c, z === 'ink' ? P.pen : '#7a4f2e', X + 1.6, Y - 9 * d, 1.2, 2.6); })); }
     else if (t === 'dry') { for (let i = 0; i < 4; i++) { const [X, Y] = one(); c.strokeStyle = z === 'ink' ? alpha(P.pen, .5) : shade(P.dry, -.18); c.lineWidth = 1.4; c.beginPath(); c.moveTo(X - 12, Y); c.quadraticCurveTo(X, Y - 6, X + 12, Y); c.stroke(); } }
