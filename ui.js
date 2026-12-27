@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id), cv = $('map'), ctx = cv.getContext('2d');
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const KEY = 'everwider1';
-let G = null, map = null, cam = { x: 0, y: 0, z: 1 }, sel = null, who = null, D = null, long = false, settle = false, cine = null, dirty = true, lens = [], hov = null, anim = [], pulse = null, birds = [];
+let G = null, map = null, cam = { x: 0, y: 0, z: 1 }, sel = null, who = null, D = null, long = false, settle = false, cine = null, dirty = true, lens = [], hov = null, anim = [], pulse = null, birds = [], arms = false, DIF = 3;
 
 const IC = {
   food: '<path d="M12 21V9M12 9c0-3 2-5 2-6-3 1-4 3-2 6Zm0 4c-1-3-4-4-6-4 0 3 3 5 6 4Zm0 0c1-3 4-4 6-4 0 3-3 5-6 4Zm0 5c-1-3-4-4-6-4 0 3 3 5 6 4Zm0 0c1-3 4-4 6-4 0 3-3 5-6 4Z" fill="currentColor" stroke="currentColor"/>',
@@ -59,7 +59,7 @@ addEventListener('resize', () => { size(); if (G) panels(); });
 const scr = (x, y) => [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2], wld = (x, y) => [(x - W / 2) / cam.z + cam.x, (y - H / 2) / cam.z + cam.y];
 const homeZ = () => Math.max(.86, Math.min(1.5, Math.min(W, 1150) / 760));
 function clampCam() { const b = map ? Math.max(map.W, map.H) / 2 : S * 1.75 * G.R; cam.z = Math.max(.32, Math.min(2.6, cam.z)); cam.x = Math.max(-b, Math.min(b, cam.x)); cam.y = Math.max(-b * .9, Math.min(b * .9, cam.y)); }
-const rebake = () => { map = bake(G, W < 700 ? 1.5 : 2, true, map, true); map.folk = peopleOf(G, map.live); dirty = false; const near = nearLand(G); const kn = k => disc(k, 2).some(n => G.cells[n] && G.cells[n].seen); map.front = frontier(G).filter(([k]) => kn(k)); map.names = []; for (const [k, i] of map.front) { const n = nbs(k)[i], o = nbs(n)[i]; if (map.names.length < 5 && !map.names.some(m => kd(m, o) < 9) && !(G.cells[o] && G.cells[o].seen)) map.names.push(o); } map.far = new Set(Object.keys(G.cells).filter(k => isFar(G, k, near))); };
+const rebake = () => { map = bake(G, W < 700 ? 1.5 : 2, true, map, true); map.folk = peopleOf(G, map.live); dirty = false; const near = nearLand(G); const kn = k => disc(k, 2).some(n => G.cells[n] && G.cells[n].seen); map.front = frontier(G).filter(([k]) => kn(k)); map.names = []; for (const [k, i] of map.front) { const n = nbs(k)[i], o = nbs(n)[i]; if (map.names.length < 5 && !map.names.some(m => kd(m, o) < 9) && !(G.cells[o] && G.cells[o].seen)) map.names.push(o); } { const p = new Path2D(), on = {}; for (const k in G.cells) if (G.cells[k].seen) on[parentOf(k)] = 1; for (const k in G.cells) if (on[parentOf(k)] && G.cells[k].seen) flowerEdges(p, k, 1); map.fl = p; } map.far = new Set(Object.keys(G.cells).filter(k => isFar(G, k, near))); };
 function blit(m) { ctx.drawImage(m.cv, -m.W / 2, -m.H / 2, m.W, m.H); }
 function frame(t) {
   requestAnimationFrame(frame);
@@ -74,7 +74,11 @@ function overlay(t) {
   if (settle) for (const k in G.cells) if (canClaim(G, k)) { const [x, y] = pxk(k); hexPath(c, x, y, S * .84); c.fillStyle = hi(.16); c.fill(); c.setLineDash([6, 5]); c.strokeStyle = hi(1); c.lineWidth = 2.4; c.stroke(); c.setLineDash([]); c.fillStyle = hi(1); c.fillRect(x - 7, y - 1.6, 14, 3.2); c.fillRect(x - 1.6, y - 7, 3.2, 14); }
   // The frontier: past this line, people get lost
   if (map.front && !long) { c.beginPath(); for (const [k, i] of map.front) { const [x, y] = pxk(k), a = CORN[i], b = CORN[(i + 1) % 6]; c.moveTo(x + a[0] * S, y + a[1] * S); c.lineTo(x + b[0] * S, y + b[1] * S); } c.lineCap = 'round'; c.lineWidth = 7; c.strokeStyle = 'rgba(30,20,60,.45)'; c.stroke(); c.setLineDash([9, 11]); c.lineWidth = 2.6; c.strokeStyle = 'rgba(214,200,255,.8)'; c.stroke(); c.setLineDash([]); c.lineCap = 'butt'; }
+  // Flowers of seven: always faintly there, strong in the Long view, and clear round the space you chose
+  if (map.fl && !(long && G.age < 3)) { c.lineCap = 'round'; c.strokeStyle = 'rgba(10,18,22,.13)'; c.lineWidth = 3.6; c.stroke(map.fl); c.strokeStyle = 'rgba(255,250,230,.36)'; c.lineWidth = 1.5; c.stroke(map.fl); c.lineCap = 'butt'; }
   if (long && G.age < 3) flowers(c);
+  if (sel && !long && G.cells[sel] && G.cells[sel].own === 'p') { c.beginPath(); for (const [a, b] of rimOf(kidsOf(...UK(parentOf(sel))))) { c.moveTo(...a); c.lineTo(...b); } c.lineCap = 'round'; c.strokeStyle = 'rgba(10,16,20,.5)'; c.lineWidth = 6; c.stroke(); c.strokeStyle = alpha(acc, .95); c.lineWidth = 2.6; c.stroke(); c.lineCap = 'butt'; }
+  if (arms) heat(c);
   if (D && who) for (const k in D) { if (!D[k].prev || D[k].busy) continue; const [x, y] = pxk(k), far = map.far.has(k); hexPath(c, x, y, S * .86); c.fillStyle = far ? 'rgba(170,130,255,.24)' : hi(.13); c.fill(); c.strokeStyle = far ? 'rgba(205,185,255,.8)' : hi(.6); c.lineWidth = 1.5; c.stroke(); }
   if (D && who && hov && D[hov] && D[hov].prev) { const p = pathTo(D, hov).flatMap(k => pxk(k)); c.setLineDash([3, 9]); c.lineCap = 'round'; line(c, hi(1), 4.5, ...p); c.setLineDash([]); c.lineCap = 'butt'; }
   if (who) for (const k of nbs(K(who.q, who.r))) if (canAttack(G, who, k)) { const [x, y] = pxk(k); hexPath(c, x, y, S * .84); c.strokeStyle = '#ff5a5a'; c.lineWidth = 3; c.stroke(); }
@@ -93,19 +97,44 @@ function overlay(t) {
   const spot = o => { let [x, y] = PX(o.q, o.r), k = K(o.q, o.r); const m = anim.find(a => a.id === o.id); if (m) { const f = (t - m.t0) / m.ms; if (f >= m.p.length - 1) anim = anim.filter(a => a !== m); else if (f >= 0) { const i = Math.floor(f), u = f - i, [a, b] = pxk(m.p[i]), [d, e] = pxk(m.p[i + 1]); x = a + (d - a) * u; y = b + (e - b) * u - Math.sin(u * Math.PI) * 5; k = m.p[u < .5 ? i : i + 1]; } } return [x, y, G.cells[k]]; };
   for (const u of G.units) { const [x, y, e] = spot(u); if (e.seen) drawUnit(c, u, rival(G, u.own).col, x, y, G.age, e.t === 'water', still ? 0 : t); }
   for (const p of G.parties.slice().sort((a, b) => a.r - b.r)) { const [x, y, e] = spot(p); drawParty(c, { ...p, mv: GO.has(p.id) ? 1 : 0 }, x, y, G.age, e.t === 'water', still ? 0 : t, p === who, acc); }
+  if (long && G.age < 3) flowerNames(c);
+  if (arms) strengths(c, spot);
   if (pulse && t < pulse.t + 1500) { const f = (t - pulse.t) / 1500, [x, y] = pxk(pulse.k); if (f > 0) { hexPath(c, x, y, S * (1 + f * 1.3)); c.strokeStyle = alpha(pulse.c || '#ffffff', 1 - f); c.lineWidth = 6 * (1 - f) + 1; c.stroke(); } }
   if (!still) { // a few birds
     if (birds.length < 2 && Math.random() < .002) birds.push({ x: cam.x - W / cam.z * .6, y: cam.y + (Math.random() - .5) * H / cam.z * .7, t }); birds = birds.filter(b => t - b.t < 22000);
     for (const b of birds) for (let i = 0; i < 5; i++) { const X = b.x + (t - b.t) * .07 - Math.abs(i - 2) * 13, Y = b.y + (i - 2) * 11, w = Math.sin(t / 130 + i) * 3.4; c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.7; c.beginPath(); c.moveTo(X - 5, Y - w); c.lineTo(X, Y); c.lineTo(X - 5 + 10, Y - w); c.stroke(); }
   }
 }
-function flowerEdges(c, k) { const p = parentOf(k), [x, y] = pxk(k); nbs(k).forEach((n, i) => { if (parentOf(n) === p) return; const a = CORN[i], b = CORN[(i + 1) % 6]; c.moveTo(x + a[0] * S, y + a[1] * S); c.lineTo(x + b[0] * S, y + b[1] * S); }); }
+function flowerEdges(c, k, soft) { const p = parentOf(k), [x, y] = pxk(k); nbs(k).forEach((n, i) => { if (parentOf(n) === p || soft && !(G.cells[n] && G.cells[n].seen && k < n)) return; const a = CORN[i], b = CORN[(i + 1) % 6]; c.moveTo(x + a[0] * S, y + a[1] * S); c.lineTo(x + b[0] * S, y + b[1] * S); }); }
 function flowers(c) { // the Long View: what each flower would become if the age turned now
   const ps = {}; for (const k in G.cells) if (G.cells[k].seen) ps[parentOf(k)] = 1;
+  for (const pk in ps) { const o = forecast(G, pk); if (!o.own) continue; c.fillStyle = alpha(o.b && CALL[o.b] ? CALL[o.b].col : '#fff2c4', .3); for (const k of kidsOf(...UK(pk))) if (G.cells[k]) { hexPath(c, ...pxk(k), S + .5); c.fill(); } }
   c.lineCap = 'round'; for (const [w, col] of [[8, 'rgba(8,14,18,.55)'], [3.4, '#fff']]) { c.beginPath(); for (const k in G.cells) if (ps[parentOf(k)]) flowerEdges(c, k); c.lineWidth = w; c.strokeStyle = col; c.stroke(); } c.lineCap = 'butt';
-  for (const pk in ps) { const o = forecast(G, pk), [x, y] = pxk(kidsOf(...UK(pk))[0]); if (o.n < 4) continue; const s = o.own ? title(o, G.age + 1) : o.mark ? o.mark.n : ''; if (!s) continue;
+}
+function flowerNames(c) {
+  const ps = {}; for (const k in G.cells) if (G.cells[k].seen) ps[parentOf(k)] = 1; c.lineJoin = 'round';
+  for (const pk in ps) { const o = forecast(G, pk), [x, y] = pxk(kidsOf(...UK(pk))[0]); if (o.n < 4) continue; const s = o.own ? title(o, G.age + 1) + (o.tier && o.b !== 'seat' ? `, rank ${o.tier}` : '') : o.mark ? o.mark.n : o.seen > 2 ? TERR[o.t].name : ''; if (!s) continue;
+    if (!o.own && !o.mark) { c.font = '700 13px "Alegreya Sans", sans-serif'; c.textAlign = 'center'; c.strokeStyle = 'rgba(8,14,18,.75)'; c.lineWidth = 4; c.lineJoin = 'round'; c.strokeText(s, x, y + 4); c.fillStyle = 'rgba(255,250,232,.85)'; c.fillText(s, x, y + 4); continue; }
     c.font = '700 15px Eczar, Georgia, serif'; const w = c.measureText(s).width + 20; c.fillStyle = o.own ? P().panel : 'rgba(10,20,25,.6)'; c.beginPath(); c.roundRect(x - w / 2, y - 14, w, o.own ? 36 : 25, 6); c.fill(); c.fillStyle = o.b && CALL[o.b] ? CALL[o.b].col : '#fff6dc'; c.textAlign = 'center'; c.fillText(s, x, y + 4);
+    if (o.work !== undefined) { const n = PROJECTS[o.work].n.replace(/^The /, 'with the '); c.font = '700 12px "Alegreya Sans", sans-serif'; c.strokeStyle = 'rgba(8,14,18,.8)'; c.lineWidth = 4; c.strokeText(n, x, y + 36); c.fillStyle = '#fff6dc'; c.fillText(n, x, y + 36); }
     if (o.own) for (let i = 0; i < 7; i++) { c.fillStyle = i < o.held ? P().acc : 'rgba(255,255,255,.25)'; c.fillRect(x - 31 + i * 9, y + 11, 7, 5); } }
+}
+
+// The military view: how well each space would hold, and how strong everyone is
+function heat(c) {
+  const T = threatOf(G).s; for (const k in G.cells) { const e = G.cells[k]; if (!e.seen) continue; const [x, y] = pxk(k); hexPath(c, x, y, S * .97);
+    if (e.own === 'p') { const p = shelter(G, k) || e.b === 'seat' ? 1 : 1 - winP(T, guardOf(G, k).D); c.fillStyle = `hsla(${Math.round(4 + 146 * Math.max(0, Math.min(1, (p - .15) / .7)))},70%,45%,.5)`; } else if (typeof e.own === 'number') { const r = rival(G, e.own); c.fillStyle = alpha(r.col, .42); } else c.fillStyle = 'rgba(14,20,28,.42)'; c.fill(); }
+}
+function strengths(c, spot) {
+  for (const k in G.cells) { const e = G.cells[k]; if (!e.seen || !e.own) continue; const [x, y] = pxk(k), z = cam.z < .6 ? 1.25 : 1; if (e.own === 'p') { const w = shelter(G, k), p = e.b === 'seat' || w ? 1 : 1 - winP(threatOf(G).s, guardOf(G, k).D); if (e.b === 'seat') continue; badge(c, x, y + 20, guardOf(G, k).D, p > .66 ? '#2c7a4b' : p > .4 ? '#a8741a' : '#a8323c', z); if (w) { c.strokeStyle = '#fff'; c.lineWidth = 1.6; c.strokeRect(x - 15 * z, y + 8 * z, 30 * z, 1); } } else { const r = rival(G, e.own); badge(c, x, y + (e.rseat ? 6 : 14), defence(G, k), shade(r.col, -.35), e.rseat ? 1.35 * z : z); } }
+  const tag = (o, v, col, ink) => { const [x, y, e] = spot(o); if (e.seen) badge(c, x + 15, y - 24, v, col, 1.15, ink); };
+  for (const u of G.units) tag(u, u.str, shade(rival(G, u.own).col, -.1)); for (const b of G.bands) if (G.cells[K(b.q, b.r)].seen) { const [x, y] = PX(b.q, b.r); badge(c, x + 15, y - 24, b.str, '#d6344a', 1.25); }
+  for (const p of G.parties) tag(p, force(G, p), P().acc, '#14181c');
+}
+function armsPanel() {
+  const T = threatOf(G), l = mine(G).filter(c => c.b !== 'seat').map(c => ({ c, k: K(c.q, c.r), d: guardOf(G, K(c.q, c.r)).D, w: shelter(G, K(c.q, c.r)) })), weak = l.filter(x => !x.w).sort((a, b) => a.d - b.d)[0], n = l.filter(x => !x.w && winP(T.s, x.d) > .5).length;
+  const row = (col, x, v) => `<div class="g"><div><span><i class="sw" style="background:${col}"></i>${x}</span><b>${v}</b></div></div>`, met = G.rivals.filter(r => r.alive && r.met).sort((a, b) => b.str - a.str);
+  return `<h2>Military view</h2><p>Numbers on land are what an attacker would face. Numbers over people are their own strength.</p>${row('#d6344a', `Strongest raid ${T.here ? 'in sight' : 'to expect'}: ${T.n}`, Math.round(T.s))}${weak ? row('#a8323c', `Your weakest space${n ? `. ${n} would likely fall` : ''}`, Math.round(weak.d)) : ''}${G.parties.filter(p => p.kind === 'war').map(p => row(P().acc, pn(p), Math.round(force(G, p)))).join('')}<div class="trial"><b>Neighbours</b>${met.length ? met.map(r => row(r.col, `${r.name}, ${moodWord(r).toLowerCase()}`, Math.round(r.str))).join('') : '<span>Nobody met yet</span>'}</div><p id="hint">Forts guard the spaces beside them. So does a warband standing next door.${l.some(x => x.w) ? ' A white bar marks land where raiders always break.' : ''}</p><button class="plain" id="armsX">Back to goals</button>`;
 }
 
 // ---- Input ----
@@ -126,7 +155,7 @@ addEventListener('keydown', e => {
   if (!$('veil').hidden) { if (/^[1-9]$/.test(e.key)) { const b = $('card').querySelectorAll('.opt,.disc')[e.key - 1]; if (b) b.click(); } if (e.key === 'Escape' && $('card').dataset.free) shut(); return; }
   if (e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
   const k = e.key.toLowerCase();
-  if (k === 'enter') end(); else if (k === 'n' || k === ' ') { e.preventDefault(); next(); } else if (k === 'e' && who) (who.way || isFar(G, K(who.q, who.r)) ? homeward : explore)(); else if (k === 'l') toggleLong(); else if (k === 's') toggleSettle(); else if (k === 'escape') { sel = null; pickParty(null); settle = false; refresh(); }
+  if (k === 'enter') end(); else if (k === 'n' || k === ' ') { e.preventDefault(); next(); } else if (k === 'e' && who) (who.way || isFar(G, K(who.q, who.r)) ? homeward : explore)(); else if (k === 'l') toggleLong(); else if (k === 'm') toggleArms(); else if (k === 'p' && sel && G.cells[sel].own === 'p') flowerCard(parentOf(sel)); else if (k === 's') toggleSettle(); else if (k === 'escape') { sel = null; pickParty(null); settle = false; refresh(); }
   else if (e.key.startsWith('Arrow')) { e.preventDefault(); const s = 70 / cam.z; cam.x += (k === 'arrowright') * s - (k === 'arrowleft') * s; cam.y += (k === 'arrowdown') * s - (k === 'arrowup') * s; clampCam(); } else if (k === '+' || k === '=') zoomAt(W / 2, H / 2, 1.2); else if (k === '-') zoomAt(W / 2, H / 2, 1 / 1.2);
 });
 
@@ -138,6 +167,7 @@ function click(k) {
     if (D && D[k] && D[k].prev && !D[k].busy) return walk(who, k);
     if (c.rseat && D && !canAttack(G, who, k)) { const n = nbs(k).filter(x => D[x] && !D[x].busy).sort((a, b) => D[a].c - D[b].c)[0]; if (n) { const w = who; if (D[n].prev) walk(w, n); if (c.seen) { sel = k; lens = []; refresh(); } return; } }
   }
+  if (long && !who && c.own === 'p') return flowerCard(parentOf(k));
   if (p && p !== who) { pickParty(p); sel = null; refresh(); return; }
   if (!c.seen) { sel = null; pickParty(null); return refresh(); }
   if (!(who && canAttack(G, who, k))) { if (!(who && typeof c.own === 'number' && kd(K(who.q, who.r), k) <= 1)) pickParty(null); }
@@ -152,7 +182,8 @@ function walk(p, k) { const path = movePartyTo(G, p, k); animate(p, path); sel =
 function explore() { if (!who || !canGo(G, who)) return; const p = who; const path = exploreMove(G, p); if (!path) return toast('Nothing left to explore on this side of the frontier', 't'); animate(p, path); after(); pickParty(G.parties.includes(p) ? p : null); spent(p); refresh(); }
 function homeward() { const p = who, path = goHome(G, p); if (!path) return toast('No way closer to home this turn', 'g'); animate(p, path); after(); pickParty(G.parties.includes(p) ? p : null); refresh(); }
 function next(quiet) { const l = G.parties.filter(p => canGo(G, p)), i = l.indexOf(who), p = l[(i + 1) % l.length]; if (p && p !== who) { pickParty(p); sel = null; const [x, y] = scr(...PX(p.q, p.r)); if (x < 80 || y < 100 || x > W - 80 || y > H - 150) look(K(p.q, p.r)); } else if (!p) { pickParty(null); } refresh(); }
-function toggleLong() { if (G.age > 2) return; long = !long; refresh(); }
+function toggleLong() { if (G.age > 2) return; long = !long; arms = false; refresh(); }
+function toggleArms() { arms = !arms; long = false; refresh(); }
 function toggleSettle() { settle = !settle; if (settle) { pickParty(null); sel = null; } refresh(); }
 function doClaim(k) { if (claim(G, k)) { cheer(k, 3); pulse = { k, t: performance.now(), c: P().acc }; if (settle && !G.free.claim && G.res.food < claimCost(G)) settle = false; after(); refresh(); return true; } toast(`Settling costs ${claimCost(G)} food`, 'g'); }
 function after() { goalCheck(G); dirty = true; toasts(); if (who && !G.parties.includes(who)) pickParty(null); save(); pump(); }
@@ -166,16 +197,17 @@ function panels() {
   $('agename').textContent = a.name; $('agesub').textContent = `${a.stages[G.stage][0]}, ${a.unit} ${G.turn}${isWinter(G) ? ' (winter)' : ''}`;
   $('res').innerHTML = `<span class="r" title="Food: settles new spaces" style="color:${RC[0]}">${ic('food')}${Math.floor(G.res.food)}<small class="${f < 0 ? 'bad' : ''}">${f >= 0 ? '+' : ''}${f}</small></span><span class="r" title="Goods: build and recruit" style="color:${RC[1]}">${ic('goods')}${Math.floor(G.res.goods)}<small>+${inc.goods}</small></span><span class="r" title="Lore: fills toward the next discovery" style="color:${RC[2]}">${ic('lore')}${Math.floor(G.res.lore)}<i><u style="width:${Math.min(100, G.res.lore / need * 100)}%"></u></i><small>of ${need}, +${inc.lore}</small></span><span class="r" title="Might: strength of your parties and borders" style="color:${RC[3]}">${ic('might')}${might(G)}</span>`;
   const gs = goals(G), T = trialOf(G), left = T.at - G.turn, ok = canTurnAge(G), late = G.ready && !ok, m = v => Math.floor(metric(G, v));
-  $('goals').innerHTML = `<h2>${G.age < 3 ? `Toward the ${AGES[G.age + 1].name}` : 'Choose your ending'}</h2><p>${G.age < 3 ? `Any three of these. ${gs.filter(g => g.ok).length} done.` : G.trialDone ? 'Reach any one of these.' : `Reach any one of these. Endings open after ${T.n.replace(/^The /, 'the ')}.`}</p>` + gs.map(g => `<div class="g ${g.ok ? 'ok' : ''}"><div><span>${g.x}</span><b>${g.ok ? 'Done' : `${Math.floor(g.v)}/${g.n}`}</b></div><i><u style="width:${Math.min(100, g.v / g.n * 100)}%"></u></i></div>`).join('')
+  $('goals').innerHTML = arms ? armsPanel() : `<h2>${G.age < 3 ? `Toward the ${AGES[G.age + 1].name}` : 'Choose your ending'}</h2><p>${G.age < 3 ? `Any three of these. ${gs.filter(g => g.ok).length} done.` : G.trialDone ? 'Reach any one of these.' : `Reach any one of these. Endings open after ${T.n.replace(/^The /, 'the ')}.`}</p>` + gs.map(g => `<div class="g ${g.ok ? 'ok' : ''}"><div><span>${g.x}</span><b>${g.ok ? 'Done' : `${Math.floor(g.v)}/${g.n}`}</b></div><i><u style="width:${Math.min(100, g.v / g.n * 100)}%"></u></i></div>`).join('')
     + (G.trialDone ? '' : `<div class="trial"><b>${T.n} comes in ${pl(left, a.unit)}</b>${[T.a, T.b].map(x => `<span class="${m(x[1]) >= x[2] ? 'ok' : ''}">${x[0]} (${m(x[1])})</span>`).join('or')}</div>`)
+    + projPanel()
     + (giftOf(G) ? `<div class="trial gifted"><b>${giftOf(G).n}</b><span>${giftOf(G).d}</span></div>` : '')
     + (ok || late ? `<button class="go" id="turnB">Turn the age</button>` : `<p id="hint">${hint()}</p>`);
-  if ($('turnB')) $('turnB').onclick = turning;
+  if ($('turnB')) $('turnB').onclick = turning; if ($('armsX')) $('armsX').onclick = toggleArms; $('goals').querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { look(heart(b.dataset.pk)); flowerCard(b.dataset.pk); });
   $('crew').innerHTML = G.parties.map(p => `<button class="p ${p === who ? 'on' : ''} ${GO.has(p.id) || canStrike(G, p) ? '' : 'done'}" data-p="${p.id}" aria-label="${pn(p)}, ${p.way ? 'wayward, ' : ''}${GO.has(p.id) ? 'can move' : canStrike(G, p) ? 'can attack' : 'done'}"><canvas width="72" height="72"></canvas><span>${pn(p)}<small>${st(p)}</small></span></button>`).join('');
   $('crew').querySelectorAll('.p').forEach(b => { const p = G.parties.find(p => p.id == b.dataset.p), c = b.firstChild.getContext('2d'); c.scale(1.9, 1.9); drawParty(c, { ...p, mv: 0, hp: 9 }, 19, 23, G.age, G.age === 3 && G.cells[K(p.q, p.r)].t === 'water', 0, false, P().acc); b.onclick = () => { pickParty(p); sel = null; look(K(p.q, p.r)); refresh(); }; });
   const cw = recruitCost(G, 'way'), cr = recruitCost(G, 'war'), cc = claimCost(G);
-  $('acts').innerHTML = `<button class="a ${settle ? 'on' : ''}" id="aS" ${!G.free.claim && G.res.food < cc ? 'disabled' : ''}>Settle<small>${G.free.claim ? `${G.free.claim} free` : ic('food') + cc}</small></button><button class="a" id="aW" ${G.res.goods < cw ? 'disabled' : ''}>${a.party[0]}<small>${ic('goods')}${cw}</small></button><button class="a" id="aR" ${!G.age && G.res.goods < cr ? 'disabled' : ''}>${G.age ? 'Muster' : a.party[1]}<small>${ic('goods')}${cr}</small></button>${G.age < 3 ? `<button class="a ${long ? 'on' : ''}" id="aL">Long view<small>${long ? 'Showing' : 'See ahead'}</small></button>` : ''}`;
-  $('aS').onclick = toggleSettle; if ($('aL')) $('aL').onclick = toggleLong;
+  $('acts').innerHTML = `<button class="a ${settle ? 'on' : ''}" id="aS" ${!G.free.claim && G.res.food < cc ? 'disabled' : ''}>Settle<small>${G.free.claim ? `${G.free.claim} free` : ic('food') + cc}</small></button><button class="a" id="aW" ${G.res.goods < cw ? 'disabled' : ''}>${a.party[0]}<small>${ic('goods')}${cw}</small></button><button class="a" id="aR" ${!G.age && G.res.goods < cr ? 'disabled' : ''}>${G.age ? 'Muster' : a.party[1]}<small>${ic('goods')}${cr}</small></button>${G.age < 3 ? `<button class="a ${long ? 'on' : ''}" id="aL">Long view<small>${long ? 'Showing' : 'See ahead'}</small></button>` : ''}<button class="a ${arms ? 'on' : ''}" id="aM">Military<small>${arms ? 'Showing' : 'Strengths'}</small></button>`;
+  $('aS').onclick = toggleSettle; if ($('aL')) $('aL').onclick = toggleLong; $('aM').onclick = toggleArms;
   $('aW').onclick = () => rec('way'); $('aR').onclick = () => G.age ? muster() : rec('war');
   $('endT').textContent = `End ${a.unit}`; const mv = GO.size; const nr = nearLand(G), risk = G.parties.filter(p => p.way && isFar(G, K(p.q, p.r), nr)).length; $('endS').textContent = risk ? `${risk} wayward, at risk` : mv ? `${mv} can still move` : 'Everyone has moved';
   inspector();
@@ -196,7 +228,8 @@ function hint() {
   if (G.age === 0 && G.turn < 5 && !G.built) return 'You have goods to spend. Select a space you hold and build something.';
   if (G.age === 0 && G.turn === 5) return 'Try the Long view. It shows how your spaces will fold together when the age ends.';
   if (G.parties.some(p => p.way)) return 'Someone is wayward. End a turn on your own land to bring them back to themselves.';
-  if (G.bands.some(b => G.cells[K(b.q, b.r)].seen)) return 'Raiders in sight. Stand in their way, or build a fort nearby.';
+  if (G.bands.some(b => G.cells[K(b.q, b.r)].seen)) return 'Raiders in sight. The Military view shows which spaces would hold. Stand in their way, or build a fort nearby.';
+  if (readyFlowers(G).length) return 'A flower is finished. Choose any space in it, then Flower project.';
   if (G.free.claim) return `${pl(G.free.claim, 'space')} can be settled free.`; if (G.free.build) return `Your next ${G.free.build > 1 ? G.free.build + ' buildings are' : 'building is'} free.`;
   if (G.age === 1 && G.turn < 4) return 'Your old footpaths are roads now. They cost half the movement.';
   if (G.age && G.turn < 8 && !corpsNow(G).some(u => CARDS[u].a === G.age)) return G.corpsTold && G.corpsTold.length ? 'Your country is ready for a unique unit. Look for it in your next discovery.' : 'Open Muster to see which unique units your land could raise, and what each one needs.';
@@ -243,9 +276,12 @@ function cellPanel(c) {
     s += o.map(x => `<button class="opt ${!c.b && x.fit.length && x.fit.length === mx ? 'best' : ''}" data-b="${x.f}" ${(!G.free.build || c.b) && G.res.goods < x.cost ? 'disabled' : ''}>${dot(x.f)}<span><b>${c.b ? 'Improve to rank ' + (c.tier + 1) : A().b[x.f]}</b><small>${ys(x.d)}${x.fit.length && !c.b ? Cap(x.fit.join(', ')) : ''}</small></span><span class="c">${G.free.build && !c.b ? 'Free' : ic('goods') + x.cost}</span></button>`).join('');
     if (c.b && c.b !== 'town') s += `<button class="plain" id="clr">Clear this space</button>`;
   }
+  if (arms && own && c.b !== 'seat') { const g = guardOf(G, k), T = threatOf(G), w = shelter(G, k), r = Math.round; s += `<div class="fl"><b>Holds at ${r(g.D)}.</b> ${[`open land ${r(g.land * g.m)}`, g.fort ? `forts ${r(g.fort * g.m)}` : '', g.might ? `your might ${r(g.might * g.m)}` : '', g.help ? `${g.g.name} next door ${r(g.help * g.m)}` : ''].filter(Boolean).join(', ')}. ${w ? `Raiders always break on ${low(w.n)}.` : `${T.n}, strength ${r(T.s)}, would win here ${r(winP(T.s, g.D) * 100)}% of the time.`}</div>`; }
+  if (c.relic && own) s += `<div class="fl"><b>${PROJECTS[c.relic.i].n}</b> still stands here, from the ${AGES[G.age - 1].name}. ${projText(c.relic.i)}. It lasts until this age ends.</div>`;
+  if (own) s += projBtn(parentOf(k));
   return s + flowerNote(c);
 }
-function wireCell(c) { const k = K(c.q, c.r); if ($('cl')) $('cl').onclick = () => doClaim(k); if ($('clr')) $('clr').onclick = () => { clearCell(G, k); after(); refresh(); }; $('ins').querySelectorAll('[data-b]').forEach(b => b.onclick = () => { if (build(G, k, b.dataset.b)) { cheer(k, 6); pulse = { k, t: performance.now(), c: CALL[b.dataset.b].col }; after(); refresh(); } }); }
+function wireCell(c) { const k = K(c.q, c.r); if ($('pj')) $('pj').onclick = () => flowerCard(parentOf(k)); if ($('cl')) $('cl').onclick = () => doClaim(k); if ($('clr')) $('clr').onclick = () => { clearCell(G, k); after(); refresh(); }; $('ins').querySelectorAll('[data-b]').forEach(b => b.onclick = () => { if (build(G, k, b.dataset.b)) { cheer(k, 6); pulse = { k, t: performance.now(), c: CALL[b.dataset.b].col }; after(); refresh(); } }); }
 const moodWord = r => r.mood >= 6 ? 'Sworn friends' : r.mood >= 4 ? 'Friends' : r.mood >= 1 ? 'Friendly' : r.mood > -2 ? 'Wary' : r.mood > -4 ? 'Hostile' : 'Bitter enemies';
 const MEM = { lost: 'Their ancestors were yours, once.', kin: 'You walked together, before either of you had a home.', raid: 'They remember what was taken.', route: 'The road between you is older than anyone alive.', friend: 'Your grandparents were friends.', gift: 'They remember a gift.' };
 function rivalPanel(c, r) {
@@ -262,6 +298,34 @@ function rivalPanel(c, r) {
 }
 const nearestTo = r => G.parties.find(p => nbs(K(p.q, p.r)).concat(K(p.q, p.r)).some(k => G.cells[k] && G.cells[k].own === r.id));
 function wireRival(c, r) { $('ins').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { deal(G, r.id, b.dataset.d); after(); refresh(); }); if ($('atk')) $('atk').onclick = () => { const k = K(c.q, c.r), p = who && canAttack(G, who, k) ? who : G.parties.find(p => canAttack(G, p, k)); const won = attack(G, p, k); pulse = { k, t: performance.now(), c: won ? '#ffffff' : '#d6455d' }; after(); refresh(); }; }
+
+// ---- Flower projects ----
+function projText(i) { // everything it does, in the age it is being read in
+  const P = PROJECTS[i], e = P.e || {}, B = f => A().b[f].replace(/s$/, ''), y = projY(G, i), o = []; const g = y.map((v, j) => v ? `+${v} ${RN[j]}` : '').filter(Boolean); if (g.length) o.push(g.join(', ') + (y[3] && g.length === 1 ? '' : ` each ${A().unit}`));
+  const T = { winter: () => G.age ? '' : 'winters bite half as hard', build: v => `building costs ${-v}% less`, claim: v => `settling costs ${-v}% less`, route: v => `trade routes pay ${v} more`, calm: () => 'roaming raiders come half as often', crew: v => `new parties cost ${-v}% less`, kind: v => `gifts win ${v} more friendship`, wall: v => `all your land defends ${pc100(v)} better`, war: v => `mustering costs ${-v}% less`, drill: () => 'your fighters have 1 more health', learn: v => `discoveries need ${-v}% less lore`, heal: () => 'your people heal anywhere', mv: v => `everyone moves ${v} further`, sight: v => `everyone sees ${v} further` };
+  for (const k in e) { const x = T[k] ? T[k](e[k]) : k[1] === 'Y' ? `each ${B(k[0])} gives ${e[k]} more ${RN[MAIN[k[0]]]}` : ''; if (x) o.push(x); } if (P.safe) o.push('raiders always break on this land'); return Cap(o.join(', '));
+}
+function flowerState(pk) { const l = flowerOf(G, pk), held = l.filter(c => c && c.own === 'p').length, bare = covering(l), p = projAt(G, pk); return { l, held, bare, p, off: l.some(c => !c), ready: !p && held === 7 && !bare, can: !p && held === 7 && !bare ? projList(G, pk).filter(o => o.ok).length : 0 }; }
+function projBtn(pk) {
+  const f = flowerState(pk), P = f.p && PROJECTS[f.p.i]; if (f.off) return '';
+  const s = f.p ? isDone(f.p) ? f.held === 7 ? 'Finished, and at work' : 'Idle until the whole flower is yours again' : `${f.p.paid} of ${f.p.of} payments made` : f.ready ? f.can ? `${pl(f.can, 'project')} can start here` : 'Finished flower. See what the projects need' : [f.held < 7 ? `settle ${7 - f.held} more` : '', f.bare ? `build on ${f.bare} more` : ''].filter(Boolean).join(', ').replace(/^./, x => x.toUpperCase()) + ' to begin one';
+  return `<button class="opt ${f.can ? 'best' : ''}" id="pj">${dot(P ? P.f : 'm')}<span><b>${P ? P.n : 'Flower project'}</b><small>${s}</small></span><span></span></button>`;
+}
+function projPanel() { // in the goals panel: what is being paid for, and what could be begun
+  const w = underWay(G), r = readyFlowers(G); if (!w.length && !r.length) return '';
+  return `<div class="trial"><b>Projects</b>${w.map(c => { const P = PROJECTS[c.proj.i], no = projHalt(G, c); return `<button class="g pj" data-pk="${parentOf(K(c.q, c.r))}"><div><span>${P.n}</span><b>${c.proj.paid}/${c.proj.of}</b></div><i><u style="width:${c.proj.paid / c.proj.of * 100}%"></u></i><small>${no === 'land' ? 'Stopped: hold the whole flower' : no ? `Waiting for ${P.pay[1]} ${P.pay[0]}` : `${P.pay[1]} ${P.pay[0]} each ${A().unit}`}</small></button>`; }).join('')}${r.length ? `<button class="g pj" data-pk="${r[0]}"><div><span>${r.length > 1 ? `${r.length} finished flowers are` : 'A finished flower is'} ready</span><b>Choose</b></div></button>` : ''}</div>`;
+}
+function flowerCard(pk) {
+  const f = flowerState(pk), keys = kidsOf(...UK(pk)).filter(k => G.cells[k]), o = G.age < 3 ? forecast(G, pk) : null, next = o && o.own ? `In the ${AGES[G.age + 1].name} it becomes <b>${title(o, G.age + 1)}</b>${o.b && o.b !== 'seat' ? `, rank ${o.tier}` : ''}.` : '', P = f.p && PROJECTS[f.p.i];
+  const pips = `<div class="pips">${Array.from({ length: 7 }, (_, i) => `<i class="${i < f.held ? 'on' : ''}"></i>`).join('')}</div>`, L = f.p ? [] : projList(G, pk);
+  const state = P ? isDone(f.p) ? `<b>${P.n}</b> stands here. ${projText(f.p.i)}.${f.held < 7 ? ' It is idle until the whole flower is yours again.' : ''}` : `<b>${P.n}</b> is being built: ${f.p.paid} of ${f.p.of} payments of ${P.pay[1]} ${P.pay[0]} made. ${projText(f.p.i)}.`
+    : f.ready ? 'All seven spaces are yours and built on. This flower can hold one project.' : `A project needs a finished flower: all seven spaces yours, with something built on every space of land. Still to do: ${[f.held < 7 ? `settle ${7 - f.held}` : '', f.bare ? `build on ${f.bare}` : ''].filter(Boolean).join(', ')}.`;
+  const last = G.age < 3 ? `A finished project comes with the flower into the ${AGES[G.age + 1].name}, and lasts until that age ends.${P && !isDone(f.p) ? ' If this age ends first, the work is lost.' : ''}` : '';
+  modal({ keys, zoom: .82, free: 1, h: P ? P.n : 'Flower project', x: P ? P.x : '', html: `<div class="fl">${state}${pips}${next}</div>`, go: 'Back to the map', then: refresh, foot: last ? `<p class="dimp">${last}</p>` : '',
+    opts: P ? undefined : L.map(({ i, P, q, used, of, ok, rich }) => ({ f: P.f, b: P.n, off: !ok || !rich, s: `${projText(i)}<em class="pay">${ic(P.pay[0])}${P.pay[1]} ${P.pay[0]} each ${A().unit}, for ${of} ${A().unit}s${of < P.pay[2] ? ' (one fewer: an older work stands here)' : ''}</em>${used ? '<span class="q">Already begun in another flower</span>' : q.map(([x, v, n]) => `<span class="q ${v >= n ? 'ok' : ''}">${v >= n ? '✓' : '○'} ${x}${n > 1 ? ` (${v}/${n})` : ''}</span>`).join('') + (ok && !rich ? `<span class="q">Not enough ${P.pay[0]} for the first payment</span>` : '')}`, go: () => { if (startProject(G, pk, i)) { cheer(heart(pk), 6); pulse = { k: heart(pk), t: performance.now(), c: CALL[P.f].col }; toast(`Work begins on ${low(P.n)}`, P.f); } after(); refresh(); } })) });
+}
+function difRow() { return `<div class="dif" role="radiogroup" aria-label="Difficulty">${DIFF.map((d, i) => i ? `<button role="radio" data-dif="${i}" aria-checked="${i === DIF}">${i}<small>${d.n}</small></button>` : '').join('')}</div>`; }
+function difCard() { DIF = G.dif || 2; const go = () => modal({ free: 1, h: 'Difficulty', html: `${difRow()}<p>${DIFF[DIF].x}</p><p class="dimp">Changes how strong raiders are from now on, how neighbours behave, and what the age’s great test asks for.</p>`, go: 'Done', then: () => { after(); refresh(); }, wire: c => c.querySelectorAll('[data-dif]').forEach(b => b.onclick = () => { DIF = G.dif = +b.dataset.dif; go(); $('card').querySelector('[aria-checked=true]').focus(); }) }); go(); }
 
 // Bands standing on open ground are fought by walking into them.
 const _click = click; click = k => { const b = G.bands.find(b => K(b.q, b.r) === k && G.cells[k].seen); if (b && who && canAttack(G, who, k)) { const p = who, pc = Math.round(winP(force(G, p, k, 'band'), b.str) * 100); return modal({ keys: [k, ...nbs(k)], h: `${b.name}, one space away`, x: `${p.name} has a ${pc}% chance of breaking them.`, free: 1, opts: [{ f: 'w', b: 'Attack', s: [`${pc}% to win`, why(p, k, 'band')].filter(Boolean).join('. '), go: () => { attack(G, p, k); after(); refresh(); } }, { f: 'g', b: 'Not today', s: '', go: () => refresh() }] }); } if (b && !who) { toast(`${b.name}, strength ${Math.round(b.str)}`, 'w'); } if (!b && !settle) { const u = unitAt(G, k); if (u && G.cells[k].seen) return unitCard(u); } _click(k); };
@@ -281,6 +345,7 @@ function toasts() { G.toasts.splice(0).forEach(t => toast(t.x, t.f)); if (G.alar
 // ---- Dialogs ----
 let onShut = null;
 function modal(o) {
+  if (o.opts && !o.free && o.opts.length && o.opts.every(p => p.off || p.go2)) o.opts.push({ f: 'g', b: 'Let it pass', s: 'You cannot afford any of the others', go: done }); // never a question with no answer
   const c = $('card'); c.className = o.wide ? 'wide' : ''; c.dataset.free = o.free ? 1 : '';
   c.innerHTML = `${o.keys ? '<canvas></canvas>' : ''}<div class="in"><h2>${o.h}</h2>${o.x ? `<p>${o.x}</p>` : ''}${o.html || ''}${o.opts ? `<div class="opts">${o.opts.map((p, i) => p.go2 ? '' : `<button class="opt" data-i="${i}" ${p.off ? 'disabled' : ''}>${p.f ? dot(p.f) : '<span></span>'}<span><b>${p.b}</b><small>${p.s || ''}</small></span><span></span></button>`).join('')}</div>` : ''}${o.foot || ''}${o.go ? `<button class="go" id="mgo">${o.go}</button>` : ''}</div>`;
   $('veil').hidden = false; if (o.keys) { vignette(c.firstChild, o.M || G, o.keys, o.zoom || 1.5, { nosite: 1 }); }
@@ -308,8 +373,9 @@ function pump() {
   else if (q.type === 'back') { const L = lostOf(G, q.l), n = G.age - L.a0; modal({ keys: seat, h: `${L.name}'s people come home`, x: `A column of strangers at the gate, sunburnt, speaking your language with old words in it. The one in front holds a walking stick. It belonged to ${L.name}, who went beyond the frontier in the ${AGES[L.a0].name}${n > 1 ? `, ${n} ages ago` : ''}.`, opts: optsOf(backOpts(L), { name: L.name, q: L.q, r: L.r }) }); }
   else if (q.type === 'plea') { const f = rival(G, q.by), e = rival(G, q.vs); if (!f.alive || !e.alive) return pump(); modal({ keys: area(G.cells[f.seat].seen ? f.seat : '0,0'), h: `The ${f.name} ask for help`, x: `The ${e.name} are at their border. The messenger has not slept, and is trying hard not to look at your food.`, opts: PLEA.map(o => ({ f: o[2], b: o[0], s: Cap([effText(o[1]), o[5] ? '' : 'ends the war', `${f.name} ${o[3] > 0 ? '+' : ''}${o[3]} friendship`, o[4] ? `${e.name} ${o[4] > 0 ? '+' : ''}${o[4]}` : ''].filter(Boolean).join(', ')), off: !effCost(G, o[1]), go: () => { answer(G, q, o); done(); } })) }); }
   else if (q.type === 'stage') modal({ keys: seat, h: `You are ${/^[AEIOU]/.test(A().stages[q.s][0]) ? 'an' : 'a'} ${A().stages[q.s][0].toLowerCase()} now`, x: ['', 'More roofs than you can count without pointing. A new party is ready to travel, and your next building is free.', 'Strangers ask for you by name. Your next building is free.'][q.s], go: 'Good', then: done });
-  else if (q.type === 'trial') { const T = trialOf(G); modal({ keys: seat, h: T.n, x: q.ok ? T.win : T.lose, html: `<p>${q.ok ? Cap(effText(T.good)) + '.' : has1(G, 'frost') ? 'It took half the food. It could not take the land.' : `You lost ${pl(2 + G.age, 'space')} at the edge, and half the food.`}${G.age === 3 ? ' It strained every friendship by 2. The endings are open now.' : ''}</p>`, go: q.ok ? 'Onward' : 'Bury them, and go on', then: done }); }
-  else if (q.type === 'ready') modal({ keys: seat, h: q.late ? 'The world will not wait' : `The ${AGES[G.age + 1].name} is close`, x: q.late ? 'Others have found the new metal first. The age is ending, whether you are finished or not.' : 'You can turn the age now. Or stay a while: everything you finish before it ends is folded into what comes next. Open the Long view to see how.', opts: [{ f: 'l', b: 'Turn the age', s: 'Zoom out', go: turning }, ...(q.late ? [] : [{ f: 'g', b: 'Stay a while', s: 'The button waits in the goals panel', go: done }])] });
+  else if (q.type === 'proj') { const P = PROJECTS[q.i]; modal({ keys: kidsOf(...UK(parentOf(q.k))), zoom: .82, h: `${P.n} is finished`, x: P.x, html: `<div class="fl"><b>From now on:</b> ${low(projText(q.i))}.${G.age < 3 ? ` It will still be standing in the ${AGES[G.age + 1].name}.` : ''}</div>`, go: 'Good', then: done }); cheer(q.k, 9); }
+  else if (q.type === 'trial') { const T = trialOf(G); modal({ keys: seat, h: T.n, x: q.ok ? T.win : T.lose, html: `<p>${q.ok ? Cap(effText(T.good)) + '.' : has1(G, 'frost') ? 'It took half the food. It could not take the land.' : `You lost ${pl(trialLoss(G), 'space')} at the edge, and half the food.`}${G.age === 3 ? ' It strained every friendship by 2. The endings are open now.' : ''}</p>`, go: q.ok ? 'Onward' : 'Bury them, and go on', then: done }); }
+  else if (q.type === 'ready') modal({ keys: seat, h: q.late ? 'The world will not wait' : `The ${AGES[G.age + 1].name} is close`, x: q.late ? 'Others have found the new metal first. The age is ending, whether you are finished or not.' : 'You can turn the age now. Or stay a while: everything you finish before it ends is folded into what comes next. Open the Long view to see how.' + (underWay(G).length ? ' Unfinished projects will be lost.' : ''), opts: [{ f: 'l', b: 'Turn the age', s: 'Zoom out', go: turning }, ...(q.late ? [] : [{ f: 'g', b: 'Stay a while', s: 'The button waits in the goals panel', go: done }])] });
   else if (q.type === 'end') { G.pend = null; finale(); return; }
   save();
 }
@@ -338,6 +404,7 @@ function ledger(L) {
   const it = []; const ch = L.ch, C1 = CALL[ch.p], C2 = CALL[ch.s];
   it.push(`${dot(ch.p)}<span><small>Mostly ${C1.name.toLowerCase()}, then ${C2.name.toLowerCase()}</small><b>You are ${charName(ch)}</b>${C1.perk}.</span>`);
   if (giftOf(G)) it.push(`${dot(giftOf(G).f)}<span><small>Carried since before the first fire</small><b>${giftOf(G).n}</b>${giftOf(G).d}.</span>`);
+  (L.works || []).forEach(w => it.push(`${dot(PROJECTS[w.i].f)}<span><small>Built by the ${L.name0}</small><b>${PROJECTS[w.i].n} still stands</b>${projText(w.i)}, until this age ends.</span>`));
   if (L.road) it.push(`${dot('t')}<span><small>${L.road.steps} footsteps between the fire and everywhere else</small><b>${L.road.n}</b>${pl(L.road.edges, 'stretch').replace('stretchs', 'stretches')} of road, at half the movement. Every route pays 1 more.</span>`);
   if (L.sea) it.push(`${dot('t')}<span><small>Things made and sold beside the water</small><b>A people of boats</b>Your parties cross water faster from now on.</span>`);
   L.trad.forEach(t => it.push(`${dot(t.f)}<span><small>${t.from.join(', ')}</small><b>A tradition of ${CALL[t.f].name.toLowerCase()}</b>Everything you build for it yields ${t.n} more, for good.</span>`));
@@ -371,7 +438,7 @@ function looks(then) { // three ways to draw the same country, side by side, in 
     c.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { shown = +b.dataset.a; looks(then); }); } });
 }
 function menu() {
-  modal({ free: 1, h: 'Ever Wider', html: `${giftOf(G) ? `<div class="fl gift">${dot(giftOf(G).f)}<span><b>${giftOf(G).n}.</b> ${giftOf(G).d}, in every age.</span></div>` : ''}<div class="fl"><b>How it works.</b> Food settles land. Goods build and recruit. Lore brings discoveries. Might wins fights and holds borders.</div><div class="fl"><b>Fighting.</b> You always see your chance before you attack. Ground only helps people who have learned it, from discoveries, finds and events. From the Bronze Age you can learn one unique unit in each age, and muster it in the next age too. A warband helps defend the spaces beside it.</div><div class="fl"><b>The frontier.</b> The world has no edge. Past the dashed line, a party that ends its turn becomes wayward and may be lost. Settling nearby pushes the line outward. The lost are remembered.</div><div class="fl"><b>Neighbours.</b> They explore, trade, settle and fight each other. Choose anyone on the road to see who they are. When an age ends, every flower of seven spaces becomes one space, made from what you built there. The Long view shows it early.</div><div class="fl"><b>Keys.</b> N next party, E explore, S settle, L long view, Enter end turn, arrows and + or − to move the map.</div>`, opts: [{ f: 'm', b: 'Choose a look', s: `Now: ${LK().n}. Three ways to draw the world`, go: () => looks() }, { f: 't', b: 'The chronicle', s: 'What has happened so far', go: () => chron() }, { f: 'w', b: 'Start over', s: 'This family’s story will be erased', go: () => modal({ free: 1, h: 'Start over?', x: 'This story will be gone for good.', opts: [{ f: 'w', b: 'Yes, start over', go: fresh }, { f: 'g', b: 'Keep playing', go: refresh }] }) }], go: 'Back to the map', then: refresh });
+  modal({ free: 1, h: 'Ever Wider', html: `${giftOf(G) ? `<div class="fl gift">${dot(giftOf(G).f)}<span><b>${giftOf(G).n}.</b> ${giftOf(G).d}, in every age.</span></div>` : ''}<div class="fl"><b>How it works.</b> Food settles land. Goods build and recruit. Lore brings discoveries. Might wins fights and holds borders.</div><div class="fl"><b>Fighting.</b> You always see your chance before you attack. Ground only helps people who have learned it, from discoveries, finds and events. From the Bronze Age you can learn one unique unit in each age, and muster it in the next age too. A warband helps defend the spaces beside it.</div><div class="fl"><b>Projects.</b> Hold all seven spaces of a flower, build on every space of land in it, and it can hold one project. You pay a set amount each turn until it is done. It comes with you into the next age.</div><div class="fl"><b>The frontier.</b> The world has no edge. Past the dashed line, a party that ends its turn becomes wayward and may be lost. Settling nearby pushes the line outward. The lost are remembered.</div><div class="fl"><b>Neighbours.</b> They explore, trade, settle and fight each other. Choose anyone on the road to see who they are. When an age ends, every flower of seven spaces becomes one space, made from what you built there. The Long view shows it early.</div><div class="fl"><b>Keys.</b> N next party, E explore, S settle, L long view, M military view, P flower project, Enter end turn, arrows and + or − to move the map.</div>`, opts: [{ f: 'w', b: 'Difficulty', s: `Now: ${G.dif || 2} of 5, ${difOf(G).n}`, go: difCard }, { f: 'm', b: 'Choose a look', s: `Now: ${LK().n}. Three ways to draw the world`, go: () => looks() }, { f: 't', b: 'The chronicle', s: 'What has happened so far', go: () => chron() }, { f: 'w', b: 'Start over', s: 'This family’s story will be erased', go: () => modal({ free: 1, h: 'Start over?', x: 'This story will be gone for good.', opts: [{ f: 'w', b: 'Yes, start over', go: fresh }, { f: 'g', b: 'Keep playing', go: refresh }] }) }], go: 'Back to the map', then: refresh });
 }
 $('menuB').onclick = menu; $('agebox').onclick = () => { if (W > 820) return look('0,0'); const g = $('goals'); g.classList.toggle('shut'); if (!g.classList.contains('shut')) { sel = null; pickParty(null); $('ins').hidden = true; } };
 function end() { if (!$('veil').hidden || cine) return; if (G.queue.length) return pump(); sel = null; settle = false; const w = who; endTurn(G); G.units.forEach(u => animate(u, u.path)); after(); pickParty(w && G.parties.includes(w) ? w : null); if ($('veil').hidden && !cine) next(); refresh(); }
@@ -392,7 +459,7 @@ function setOut(st) {
   const keep = s => { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, clan: s.clan, age: 0, walk: s })); } catch { } }; keep(st); $('start').hidden = true; $('hud').hidden = true; size();
   st = mendWalk(st); keep(st);
   cine = wander(st, { cv, ctx, still, effText: e => Cap(effText(e)), dot, save: keep, done: (T, scene, camOf, [x, y]) => {
-    G = newGame(st.seed, st.clan, st.f, T); theme(); map = null; anim = []; rebake(); save(); const a = camOf(), z1 = homeZ();
+    G = newGame(st.seed, st.clan, st.f, T, st.dif || 2); theme(); map = null; anim = []; rebake(); save(); const a = camOf(), z1 = homeZ();
     play(6200, (f, t) => {
       const u = ease(f / .5), w = ease((f - .3) / .22) * (1 - ease((f - .54) / .3)), c = ctx;
       if (f < .53) scene(t, { cam: { x: a.x + (x - a.x) * u, y: a.y + (y + 22 - a.y) * u, z: a.z * (3.4 / a.z) ** u } });
@@ -407,13 +474,14 @@ function start() {
   const sv = load(), R = () => Math.random() * 1e6 | 0; let clan = CLANS[R() % CLANS.length], seed = R();
   $('start').hidden = false; $('hud').hidden = true; const demo = () => { G = newGame(seed, clan, null); theme(); size(); dirty = true; map = null; cam = { x: W > 820 ? -W * .2 / 1.2 : 0, y: 0, z: 1.2 }; };
   demo(); const draw = () => {
-    $('startBox').innerHTML = `${sv ? `<button class="go" id="cont">Continue ${sv.clan}, ${sv.walk ? 'Nomadic Age' : AGES[sv.age].name}</button>` : ''}<div class="row"><button class="${sv ? 'plain' : 'go'}" id="beg">Set out as ${clan}</button><button class="plain" id="roll">Another family</button><button class="plain" id="lk">Choose a look</button></div>${sv ? '<p>Starting a new family replaces the saved one.</p>' : ''}`;
+    $('startBox').innerHTML = `${sv ? `<button class="go" id="cont">Continue ${sv.clan}, ${sv.walk ? 'Nomadic Age' : AGES[sv.age].name}</button>` : ''}<div class="row"><button class="${sv ? 'plain' : 'go'}" id="beg">Set out as ${clan}</button><button class="plain" id="roll">Another family</button><button class="plain" id="lk">Choose a look</button></div><div class="lab">Difficulty for a new family</div>${difRow()}<p id="difx">${DIFF[DIF].x}</p>${sv ? '<p>Starting a new family replaces the saved one.</p>' : ''}`;
+    $('startBox').querySelectorAll('[data-dif]').forEach(b => b.onclick = () => { DIF = +b.dataset.dif; try { localStorage.setItem('everwider-dif', DIF); } catch { } draw(); $('startBox').querySelector('[aria-checked=true]').focus(); });
     $('roll').onclick = () => { clan = CLANS[(CLANS.indexOf(clan) + 1) % CLANS.length]; seed = R(); demo(); draw(); };
-    $('lk').onclick = () => looks(() => $('lk').focus()); $('beg').onclick = () => setOut({ seed, clan, f: null, picks: [], at: null }); if (sv) $('cont').onclick = () => sv.walk ? setOut(sv.walk) : enter(sv);
+    $('lk').onclick = () => looks(() => $('lk').focus()); $('beg').onclick = () => setOut({ seed, clan, f: null, dif: DIF, picks: [], at: null }); if (sv) $('cont').onclick = () => sv.walk ? setOut(sv.walk) : enter(sv);
   }; draw();
 }
-window.EW = { wear, looks, get G() { return G; }, enter, turning, finale, refresh, set cam(v) { cam = v; }, set long(v) { long = v; } };
-try { const l = localStorage.getItem('everwider-look'); if (LOOKS[l]) LOOK = l; } catch { }
+window.EW = { wear, looks, get G() { return G; }, enter, turning, finale, refresh, set cam(v) { cam = v; }, set long(v) { long = v; }, set arms(v) { arms = v; }, flowerCard };
+try { const l = localStorage.getItem('everwider-look'); if (LOOKS[l]) LOOK = l; const d = +localStorage.getItem('everwider-dif'); if (DIFF[d]) DIF = d; } catch { }
 size(); start(); requestAnimationFrame(frame);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { dirty = true; });
 }

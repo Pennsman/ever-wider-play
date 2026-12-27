@@ -182,6 +182,12 @@ function paint(c, M, keys, o = {}) {
       else if (t === 'mtn' && u === 'hill' || t === 'hill' && u === 'mtn') { hump(mx, my + 8, 17, 12, -.02); rise(mx + 5, my + 2, 22, 17, 0); }
       else if ((t === 'forest') !== (u === 'forest') && t !== 'water' && u !== 'water' && u !== 'mtn' && t !== 'mtn') { const w = t === 'forest' ? 1 : -1; for (const v of [-.26, .22]) if (r() < .7) plant(mx - dy * S * v + dx * w * 7, my + dx * S * v + dy * w * 7 + 5, (10 + r() * 6) * d, kinds[1], r()); } }
   }
+  // The great works of whole flowers
+  for (const [k, e] of list) if (e.own === 'p' && (e.proj || e.relic)) {
+    const [x, y] = pxk(k); if (isDone(e.proj) && PROJECTS[e.proj.i].safe && working(M, e)) { const l = kidsOf(...UK(parentOf(k))); if (l.every(n => has.has(n))) { const E = rimOf(l), my = p => p[0][1] + p[1][1]; put(y - 60, () => wallRound(q, E.filter(p => my(p) / 2 <= y), a, P)); put(y + 48, () => wallRound(q, E.filter(p => my(p) / 2 > y), a, P)); } }
+    if (e.relic && PROJECTS[e.relic.i].safe) { const E = rimOf([k]); put(y - 30, () => wallRound(q, E.filter(p => (p[0][1] + p[1][1]) / 2 <= y), a, P)); put(y + 24, () => wallRound(q, E.filter(p => (p[0][1] + p[1][1]) / 2 > y), a, P)); }
+    put(y - 11, () => placeWorks(q, x, y, e, P, a));
+  }
   // Works, standing up
   for (const g of groups) { const rv = typeof C[g.chief].own === 'number' ? M.rivals.find(r => r.id === C[g.chief].own) : null; if (g.f === 'w') rampart(g, a, g.n, P, put, q, rv && rv.col); if (g.f === 'l' && a === 0) stones(g, g.n, put); for (const [k, n, i] of joins(g)) if (!g.wat) seam(g.f, a, k, n, i, P, put, Math.min(C[k].tier || 1, C[n].tier || 1)); }
   for (const [k, e] of list) {

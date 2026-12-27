@@ -160,7 +160,7 @@ function fogTile(a) {
 function drawFog(c, a, x = 0, y = 0, r = 6000) { c.fillStyle = c.createPattern(fogTile(a), 'repeat'); c.fillRect(x - r, y - r, r * 2, r * 2); }
 // What each space looks like, as a string. Joined works share a fate: change one and the whole group is redrawn.
 function looksLike(M, keys) {
-  const s = {}, C = M.cells, near = M.lost ? nearLand(M) : null; for (const k of keys) { const e = C[k]; s[k] = e.seen ? [e.t, e.b, e.tier, e.own, e.ruin ? 1 : 0, e.mark ? e.mark.i + (e.mark.lv || '') : '', e.site ? 1 : 0, near && isFar(M, k, near) ? 1 : 0].join() : ''; }
+  const s = {}, C = M.cells, near = M.lost ? nearLand(M) : null; for (const k of keys) { const e = C[k]; s[k] = e.seen ? [e.t, e.b, e.tier, e.own, e.ruin ? 1 : 0, e.mark ? e.mark.i + (e.mark.lv || '') : '', e.site ? 1 : 0, e.proj ? 'p' + e.proj.i + '.' + e.proj.paid + (working(M, e) ? '!' : '') : '', e.relic ? 'r' + e.relic.i : '', near && isFar(M, k, near) ? 1 : 0].join() : ''; }
   for (const o of [M.trail, M.road]) for (const e in o || {}) { const [a, b] = e.split('|'), v = '/' + e + o[e]; if (s[a]) s[a] += v; if (s[b]) s[b] += v; }
   for (const g of comps(keys, k => C[k].seen ? bgroup(C[k]) : null)) if (g.cells.length > 1) { const v = '#' + g.cells.map(k => k + C[k].tier).sort().join(';'); for (const k of g.cells) s[k] += v; }
   return s;

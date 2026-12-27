@@ -140,7 +140,7 @@ function folkTurn(G) {
   const a = G.age;
   for (const r of G.rivals) if (r.alive) {
     const size = landOf(G, r).length, my = () => G.units.filter(u => u.own === r.id), cap = a ? 2 : 1;
-    r.grow = (r.grow || 0) + GROW[a] * (r.fam === 'g' ? 1.3 : 1) * (.6 + rnd(G) * .8);
+    r.grow = (r.grow || 0) + GROW[a] * difOf(G).grow * (r.fam === 'g' ? 1.3 : 1) * (.6 + rnd(G) * .8);
     if (size >= FULL[a]) r.grow = 0;
     if (r.grow >= 1) { r.grow--; const to = my().length < cap && rnd(G) < .55 && homestead(G, r); if (to) send(G, r, 'settle', to); else expand(G, r); }
     // Quarrels between neighbours flare up and burn out
@@ -206,7 +206,7 @@ function unitDeal(G, u, what, p) {
   if (what === 'maps') { if (u.done || r.mood < 0) return false; u.done = 1; reveal(G, ...UK(r.seat), 2); reveal(G, u.q, u.r, 2); G.res.lore += Math.round(3 * S); mood(r, 1); tally(G, 'l', .5); tally(G, 't', .5); say(G, `The ${r.name} drew you the way to their home`, 'l'); return true; }
   if (what === 'turn') { if (r.mood < 0 || G.res.goods < turnCost(G)) return false; G.res.goods -= turnCost(G); r.grow = -1; tally(G, 't', .5); say(G, `The ${r.name} settlers turned back, well paid`, 't'); drop(G, u); return true; }
   if (what === 'rob') {
-    if (!p || p.mv <= 0) return false; p.mv = 0; const win = rnd(G) < winP(force(G, p, K(u.q, u.r), 'unit'), u.str); mood(r, -3); remember(r, 'raid'); tally(G, 'w', 1.5);
+    if (!p || p.mv <= 0) return false; p.mv = 0; const win = rnd(G) < winP(force(G, p, K(u.q, u.r), 'unit'), u.str); did(G, 'fight'); if (win) did(G, 'win'); mood(r, -3); remember(r, 'raid'); tally(G, 'w', 1.5);
     if (win) { scar(G); const n = Math.round(UNITS[u.kind].loot * S * (skill(p).loot ? 2 : 1)); G.res.goods += n; if (u.kind === 'war') r.str *= .93; drop(G, u); say(G, `${p.name} took ${n} goods from the ${r.name}`, 'w'); log(G, `${p.name} robbed the ${r.name} on the road.`); } else { say(G, `The ${r.name} fought ${p.name} off`, 'w'); hurt(G, p, 1); }
     return true;
   }

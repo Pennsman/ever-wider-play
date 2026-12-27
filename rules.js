@@ -40,7 +40,7 @@ const sc = G => AGES[G.age].scale, cs = G => AGES[G.age].cost;
 const cellsOf = G => Object.values(G.cells);
 const at = (G, k) => G.cells[k];
 const mine = G => cellsOf(G).filter(c => c.own === 'p');
-const mod = (G, k) => (G.mods[k] || 0) + (G.perm[k] || 0);
+const mod = (G, k) => (G.mods[k] || 0) + (G.perm[k] || 0) + (G.pm && G.pm[k] || 0); // this age, for good, and from finished projects
 const tally = (G, f, n = 1) => { G.tally[f] += n; };
 const log = (G, x) => { G.log.push({ a: G.age, t: G.turn, x }); if (G.log.length > 320) G.log.splice(0, 20); };
 const say = (G, x, f) => { G.toasts.push({ x, f }); };
@@ -49,9 +49,9 @@ const Cap = s => s[0].toUpperCase() + s.slice(1);
 const rival = (G, id) => G.rivals.find(r => r.id === id);
 
 const has1 = (G, id) => G.gift === id; // the gift carried out of the Nomadic Age (tale.js)
-function newGame(seed, clan, founder, tale) {
+function newGame(seed, clan, founder, tale, dif = 2) {
   const G = {
-    v: 1, seed, rs: seed | 0, clan, age: 0, turn: 1, cells: {}, trail: {}, road: {}, res: { food: 12, goods: 10, lore: 0 },
+    v: 1, dif, seed, rs: seed | 0, clan, age: 0, turn: 1, cells: {}, trail: {}, road: {}, res: { food: 12, goods: 10, lore: 0 },
     parties: [], rivals: [], bands: [], units: [], lost: [], mods: {}, perm: {}, tally: { g: 0, m: 0, t: 0, w: 0, l: 0 }, lvl: { g: 0, m: 0, t: 0, w: 0, l: 0 }, trad: { g: 0, m: 0, t: 0, w: 0, l: 0 },
     chars: [], taken: [], ageCards: [], used: [], free: { claim: 0, build: 0 }, log: [], hist: [], queue: [], toasts: [], roadName: null, sworn: [], heroes: [], stage: 0, uid: 1,
     corps: {}, built: 0, held0: 1, trialDone: 0, over: null, roads: [], names: [],
@@ -122,7 +122,7 @@ function makeWorld(G, core, oldRivals = []) {
       if (!best) { if (o && o.L) o.L.st = 'camp'; continue; }
       const rel = o && o.size || 1, r = {
         id: G.uid++, name: o ? o.name : G.names.pop() || 'Aru', col: o ? o.col : FCOL[(rivals.length * 3 + G.age * 2 + 1) % FCOL.length], seat: K(best.q, best.r),
-        mood: o ? Math.max(-5, Math.min(3, Math.round(o.mood * .6))) : 0, str: [5, 13, 30, 66][G.age] * (.8 + rnd(G) * .45) * Math.max(.85, Math.min(1.3, .8 + .2 * rel)), start: Math.round([1, 3, 6, 8][G.age] * Math.max(.6, Math.min(1.7, rel))), met: 0, route: null, alive: 1, raided: 0,
+        mood: o ? Math.max(-5, Math.min(3, Math.round(o.mood * .6))) : 0, str: [5, 13, 30, 66][G.age] * (.8 + rnd(G) * .45) * Math.max(.85, Math.min(1.3, .8 + .2 * rel)) * difOf(G).str, start: Math.round([1, 3, 6, 8][G.age] * Math.max(.6, Math.min(1.7, rel))), met: 0, route: null, alive: 1, raided: 0,
         fam: pick(G, CK), mem: o ? o.mem : null,
       };
       if (!o) while (rivals.some(v => v.col === r.col)) r.col = FCOL[(FCOL.indexOf(r.col) + 1) % FCOL.length];
@@ -177,7 +177,7 @@ function addParty(G, kind, k = '0,0', name, u) {
 const maxMv = (G, p) => 3 + mod(G, 'mv') - (p.kind === 'war' ? 1 : 0) + (G.age === 3 ? 1 : 0) - (p.way ? 1 : 0) + (skill(p).mv || 0);
 const might = G => Math.round(mod(G, 'might') + G.lvl.w * 2 * sc(G) + mine(G).reduce((s, c) => s + cellY(G, c)[3], 0));
 // Unique units. p.u is the discovery that taught them; the one from the age before still serves, with half its extra strength.
-const skill = p => p.u === undefined ? {} : CARDS[p.u].p, maxHp = p => 3 + (skill(p).hp || 0) + (p.tough || 0);
+const skill = p => p.u === undefined ? {} : CARDS[p.u].p, maxHp = p => 3 + (skill(p).hp || 0) + (p.tough || 0) + (p.drill || 0);
 const CSTR = [1, 1.05, 1.12, 1.2], corpsStr = (G, u) => u === undefined || u === null ? 1 : 1 + (CSTR[CARDS[u].r] - 1) * (CARDS[u].a === G.age ? 1 : .5);
 const corpsNow = G => { const c = G.corps || (G.corps = {}), o = []; for (const a of [G.age - 1, G.age]) if (c[a] !== undefined) o.push(c[a]); return o; }; // who can be mustered besides the ordinary warband
 const has = (c, f) => c.b === f || !!c.pair && c.pair.includes(f);
@@ -255,6 +255,7 @@ function cellY(G, c) {
   if (c.b) bY(G, c, c.b, c.tier).forEach((v, i) => y[i] += v);
   if (c.pair) for (const f of c.pair) y[MAIN[f]] += 2;
   if (c.whole) y[c.b && MAIN[c.b] !== undefined ? MAIN[c.b] : 0] += 2;
+  if (c.proj && working(G, c)) projY(G, c.proj.i).forEach((v, i) => y[i] += v); if (c.relic && c.own === 'p') projY(G, c.relic.i).forEach((v, i) => y[i] += v);
   if (c.mark) y[2] += c.mark.lv + (has1(G, 'names') ? 2 : 0);
   if (G.gift) {
     if (has1(G, 'herd') && !c.b && OPEN.includes(c.t)) y[0]++;
@@ -280,8 +281,8 @@ const isWinter = G => G.age === 0 && G.turn % 4 === 0;
 const pct = v => Math.max(.35, 1 + v / 100);
 const claimCost = G => Math.round((5 + .5 * Math.max(0, mine(G).length - G.held0)) * cs(G) * pct(mod(G, 'claim') - 6 * G.lvl.g));
 const buildCost = (G, c, f) => Math.round((6 + .6 * G.built) * cs(G) * (c.b ? (1.3 + .7 * c.tier) * (has1(G, 'kiln') ? .6 : 1) : 1) * pct(mod(G, 'build') - 6 * G.lvl.m));
-const recruitCost = (G, kind, u) => Math.round((kind === 'war' ? 11 : 9) * (u === undefined || u === null ? 1 : 1 + .1 * CARDS[u].r) * cs(G) * (1 + .3 * Math.max(0, G.parties.length - 2)));
-const loreNeed = G => Math.round((10 + 6 * G.ageCards.length) * cs(G) * pct(-6 * G.lvl.l - (has1(G, 'dream') ? 10 : 0)));
+const recruitCost = (G, kind, u) => Math.round((kind === 'war' ? 11 : 9) * (u === undefined || u === null ? 1 : 1 + .1 * CARDS[u].r) * cs(G) * (1 + .3 * Math.max(0, G.parties.length - 2)) * pct(mod(G, 'crew') + (kind === 'war' ? mod(G, 'war') : 0)));
+const loreNeed = G => Math.round((10 + 6 * G.ageCards.length) * cs(G) * pct(-6 * G.lvl.l - (has1(G, 'dream') ? 10 : 0) + mod(G, 'learn')));
 
 const nearParty = (G, k) => G.parties.find(p => kd(K(p.q, p.r), k) <= 1);
 function canClaim(G, k) {
@@ -398,7 +399,7 @@ function wearPath(G, a, b, n) { // people wear their own way between two places
 
 // ---- Dealing with neighbours ----
 const dealCosts = (G, r) => ({ gift: Math.round(6 * cs(G) * (1 + Math.max(0, r ? r.mood : 0) * .25)), route: Math.round(9 * cs(G)), oath: Math.round(12 * cs(G)) });
-const kindness = (G, r) => (r.mood >= 3 ? 1 : 2) + (has1(G, 'tongue') ? 1 : 0); // what a gift is worth
+const kindness = (G, r) => (r.mood >= 3 ? 1 : 2) + (has1(G, 'tongue') ? 1 : 0) + mod(G, 'kind'); // what a gift is worth
 const oathAt = G => has1(G, 'drum') ? 4 : 5, oathOk = (G, r) => r.mood >= oathAt(G) && (r.route || has1(G, 'drum'));
 const mood = (r, n) => { r.mood = Math.max(-6, Math.min(6, r.mood + (n || 0))); if (r.mood <= -2) r.route = null; };
 const remember = (r, x) => { r.mem = x; };
@@ -433,7 +434,7 @@ function spared(G, p) { // the ones who walk behind bring one person home in eve
 }
 function hurt(G, p, n) { p.hp -= n; if (p.hp <= 0) { if (spared(G, p)) return; if (isFar(G, K(p.q, p.r))) return lose(G, p, 'died'); G.parties = G.parties.filter(x => x !== p); log(G, `${p.name} did not come home.`); say(G, `${p.name} did not come home`, 'w'); if (!G.parties.length) addParty(G, 'way').mv = 0; } }
 function attack(G, p, k) {
-  const c = at(G, k), b = G.bands.find(b => K(b.q, b.r) === k), P = winP(force(G, p, k, b ? 'band' : 'land'), defence(G, k)), win = rnd(G) < P, S = sc(G) * (skill(p).loot ? 2 : 1); p.mv = 0;
+  const c = at(G, k), b = G.bands.find(b => K(b.q, b.r) === k), P = winP(force(G, p, k, b ? 'band' : 'land'), defence(G, k)), win = rnd(G) < P, S = sc(G) * (skill(p).loot ? 2 : 1); p.mv = 0; did(G, 'fight'); if (win) did(G, 'win');
   if (b) {
     if (win) { scar(G); G.bands = G.bands.filter(x => x !== b); tally(G, 'w', 1); G.res.goods += Math.round(4 * S); say(G, `${p.name} broke the raiders: ${Math.round(4 * S)} goods`, 'w'); if (rnd(G) > P) hurt(G, p, 1); }
     else { hurt(G, p, 2); b.str *= .75; say(G, 'The raiders held', 'w'); }
@@ -479,7 +480,7 @@ function apply(G, e, f, ctx = {}) {
   }
   if (f) tally(G, f, ctx.small ? .35 : 1);
 }
-function choose(G, opt, ctx) { apply(G, opt[1], opt[2], ctx); if (opt[3]) { log(G, opt[3]); (G.laws = G.laws || []).push({ a: G.age, x: opt[3] }); } goalCheck(G); }
+function choose(G, opt, ctx) { if (opt) apply(G, opt[1], opt[2], ctx); if (opt && opt[3]) { log(G, opt[3]); (G.laws = G.laws || []).push({ a: G.age, x: opt[3] }); } goalCheck(G); }
 const effCost = (G, e) => ['food', 'goods', 'lore'].every(k => !(e[k] < 0) || G.res[k] >= -Math.round(e[k] * sc(G)));
 function drawCards(G) {
   const pool = shuffle(G, CARDS.map((c, i) => i).filter(i => !CARDS[i].u && CARDS[i].a === G.age && !G.ageCards.includes(i)));
@@ -502,6 +503,7 @@ function metric(G, m) {
     case 'know': return cellsOf(G).filter(c => c.seen).length;
     case 'hold': return mine(G).length;
     case 'cards': return G.ageCards.length;
+    case 'met': return G.rivals.filter(r => r.met || !r.alive).length;
     case 'dealt': return G.rivals.filter(r => r.raided || r.route || r.mood >= 4 || !r.alive).length;
     case 'friends': return G.rivals.filter(r => r.alive && r.met && r.mood >= 4 || !r.alive && G.sworn.some(s => s.name === r.name && s.how === 'oath')).length;
     case 'allies': return G.rivals.filter(r => r.alive && r.route && r.mood >= 6).length + G.sworn.filter(s => s.a === G.age && s.how === 'oath').length;
@@ -519,7 +521,7 @@ const goals = G => GOALS[G.age].map(([m, x, n, more]) => { const v = metric(G, m
 const goalsFrom = G => { G.from = {}; GOALS[G.age].forEach(([m, , , more]) => { if (more) G.from[m] = metric(G, m); }); }; // what an age hands you never finishes its goals for you
 const canTurnAge = G => G.age < 3 && goals(G).filter(g => g.ok).length >= 3;
 function goalCheck(G) {
-  if (G.over) return; corpsCheck(G);
+  if (G.over) return; projSync(G); corpsCheck(G); projTold(G);
   if (G.age < 3) { if (canTurnAge(G) && !G.ready) { G.ready = 1; G.queue.push({ type: 'ready' }); } }
   else if (G.trialDone) { const g = goals(G).find(g => g.ok); if (g) { G.over = g.m; G.queue.push({ type: 'end' }); } }
 }
@@ -534,7 +536,7 @@ const people = G => { const n = mine(G).reduce((s, c) => s + 1 + (c.tier || 0) *
 
 // ---- The turn ----
 function endTurn(G) {
-  if (G.over) return;
+  if (G.over) return; projSync(G); const Z = difOf(G);
   const inc = income(G), S = sc(G);
   const f = inc.food - winterCost(G);
   G.res.food += f; G.res.goods += inc.goods; G.res.lore += inc.lore;
@@ -542,15 +544,17 @@ function endTurn(G) {
     G.res.food = 0; const c = mine(G).filter(c => !c.b).sort((a, b) => dist(b.q, b.r) - dist(a.q, a.r))[0];
     if (c && !has1(G, 'frost')) { c.own = null; say(G, 'Hunger: a family left the edge of your land', 'g'); log(G, 'A hungry season. One household walked away.'); }
   }
+  projTurn(G);
   // Neighbours
   for (const r of G.rivals) if (r.alive) {
-    r.str += [.1, .4, .9, 2][G.age];
+    r.str += [.1, .4, .9, 2][G.age] * Z.str;
     const border = cellsOf(G).some(c => c.own === r.id && nbs(K(c.q, c.r)).some(n => at(G, n) && at(G, n).own === 'p'));
     if (G.turn % 6 === 0 && !(has1(G, 'drum') && r.mood > 0)) { if (r.mood > 0 && !r.route) mood(r, -1); else if (r.mood < -1 && r.mood > -5) mood(r, 1); if (border && G.age > 1 && r.mood < 3 && !r.route) mood(r, -1); }
-    if (r.met && r.mood <= -2 && G.bands.length < 3 && rnd(G) < .1 + .02 * G.age) G.bands.push({ id: G.uid++, own: r.id, q: UK(r.seat)[0], r: UK(r.seat)[1], str: r.str * .68, name: `${r.name} raiders`, col: r.col });
+    turnOnYou(G, r);
+    if (r.met && r.mood <= -2 && G.bands.length < Z.cap + 1 && rnd(G) < (.1 + .02 * G.age) * Z.raid) G.bands.push({ id: G.uid++, own: r.id, q: UK(r.seat)[0], r: UK(r.seat)[1], str: r.str * .68, name: `${r.name} raiders`, col: r.col });
   }
   folkTurn(G);
-  if (G.turn > 6 && G.turn % 7 === 0 && G.bands.length < 2 && !has1(G, 'wolf')) wild(G, 1);
+  if (G.turn > Z.from && G.turn % Z.every === 0 && G.bands.length < Z.cap && !has1(G, 'wolf') && !(mod(G, 'calm') && G.turn % (Z.every * 2))) wild(G, Z.num);
   if (has1(G, 'house') && G.turn % 5 === 0) { G.free.build++; say(G, 'The hammering again: one new building is free', 'm'); }
   G.bands.slice().forEach(b => bandMove(G, b)); G.bands.slice().forEach(b => G.bands.includes(b) && bandMove(G, b));
 
@@ -558,11 +562,11 @@ function endTurn(G) {
 
   G.turn++;
   G.lost.forEach(L => { if (L.st === 'back' && G.turn >= L.at) { L.st = 'home'; G.queue.push({ type: 'back', l: L.id }); } });
-  G.parties.forEach(p => { p.mv = maxMv(G, p); if ((skill(p).heal || has1(G, 'whole') || at(G, K(p.q, p.r)).own === 'p') && p.hp < maxHp(p)) p.hp++; });
+  G.parties.forEach(p => { p.mv = maxMv(G, p); if ((skill(p).heal || has1(G, 'whole') || mod(G, 'heal') || at(G, K(p.q, p.r)).own === 'p') && p.hp < maxHp(p)) p.hp++; });
   const T = trialOf(G);
   if (G.turn === T.at && !G.trialDone) {
     G.trialDone = 1; const ok = metric(G, T.a[1]) >= T.a[2] || metric(G, T.b[1]) >= T.b[2];
-    if (ok) { apply(G, T.good, T.f); tally(G, T.f, 1); } else { if (!has1(G, 'frost')) mine(G).filter(c => c.b !== 'seat').sort((a, b) => dist(b.q, b.r) - dist(a.q, a.r)).slice(0, 2 + G.age).forEach(c => { c.own = null; if (c.b) { c.ruin = 1; c.b = null; c.tier = 0; c.pair = null; } }); G.res.food = Math.round(G.res.food / 2); }
+    if (ok) { apply(G, T.good, T.f); tally(G, T.f, 1); } else { if (!has1(G, 'frost')) mine(G).filter(c => c.b !== 'seat').sort((a, b) => dist(b.q, b.r) - dist(a.q, a.r)).slice(0, trialLoss(G)).forEach(c => { c.own = null; if (c.b) { c.ruin = 1; c.b = null; c.tier = 0; c.pair = null; } }); G.res.food = Math.round(G.res.food / 2); }
     if (G.age === 3) G.rivals.forEach(r => { if (r.alive) r.mood = Math.max(-6, r.mood - 2); });
     G.queue.push({ type: 'trial', ok }); log(G, `${T.n} came. ${ok ? 'We held.' : 'It took its share.'}`);
   }
@@ -570,7 +574,7 @@ function endTurn(G) {
   drawEvent(G); stageCheck(G); goalCheck(G);
   if (!G.over && G.turn > AGES[G.age].limit) { if (G.age === 3) { G.over = 'time'; G.queue.push({ type: 'end' }); } else if (!G.ready) { G.ready = 1; G.queue.push({ type: 'ready', late: 1 }); } }
 }
-const trialOf = G => TRIALS[G.age][G.test || 0] || TRIAL[G.age];
+const trialOf = G => trialFor(G, TRIALS[G.age][G.test || 0] || TRIAL[G.age]);
 function drawEvent(G) {
   const E = EVENTS.map((e, i) => [e, i]).filter(([e, i]) => e.a === G.age && !G.used.includes(i));
   const big = e => e.at || e.k, n = G.used.filter(i => EVENTS[i].a === G.age && big(EVENTS[i])).length, B = E.filter(([e]) => big(e));
@@ -585,7 +589,18 @@ function drawEvent(G) {
 function wild(G, n) {
   const S = [4, 9, 19, 36][G.age], N = ['Wolves', 'Bandits', 'Free company', 'Corsairs'][G.age];
   const o = cellsOf(G).filter(c => !c.seen && !c.own && (c.t !== 'water' || G.age === 3) && dist(c.q, c.r) < G.R); if (!o.length) return;
-  for (let i = 0; i < n; i++) { const c = pick(G, o); G.bands.push({ id: G.uid++, own: 'wild', q: c.q, r: c.r, str: S * (.8 + G.turn * .02), name: N, col: '#2b2b33' }); }
+  for (let i = 0; i < n; i++) { const c = pick(G, o); G.bands.push({ id: G.uid++, own: 'wild', q: c.q, r: c.r, str: S * (.8 + G.turn * .02) * difOf(G).band, name: N, col: '#2b2b33' }); }
+}
+function guardOf(G, k) { // what raiders face on one of your spaces, and where it comes from
+  const S = sc(G), fort = Math.max(0, ...[k, ...nbs(k)].map(n => at(G, n)).filter(x => x && x.own === 'p' && (x.b === 'w' || x.b === 'town')).map(x => x.tier + 1));
+  const F = p => force(G, p, k, 'guard'), g = G.parties.filter(p => p.kind === 'war' && kd(K(p.q, p.r), k) === 1).sort((x, y) => F(y) - F(x))[0]; // a warband next door comes to help
+  const m = (has1(G, 'wall') ? 1.5 : 1) * (1 + mod(G, 'wall')), D = ((2 + fort * 1.6) * S * .9 + might(G) * .25 + (g ? F(g) * .5 : 0)) * m;
+  return { D, g, m, land: 1.8 * S, fort: fort * 1.44 * S, might: might(G) * .25, help: g ? F(g) * .5 : 0 };
+}
+function threatOf(G) { // the strongest raid that is out there now, or could be soon
+  const wild = [4, 9, 19, 36][G.age] * (.8 + G.turn * .02) * difOf(G).band, o = [{ s: wild, n: ['Wolves', 'Bandits', 'A free company', 'Corsairs'][G.age] }];
+  G.rivals.forEach(r => { if (r.alive && r.met && r.mood <= -2) o.push({ s: r.str * .68, n: `${r.name} raiders`, r: r.id }); }); G.bands.forEach(b => { if (at(G, K(b.q, b.r)).seen) o.push({ s: b.str, n: b.name, here: 1 }); });
+  return o.sort((a, b) => b.s - a.s)[0];
 }
 function bandMove(G, b) {
   const k = K(b.q, b.r); let tgt, bd = 99;
@@ -594,19 +609,17 @@ function bandMove(G, b) {
   const nx = nbs(k).filter(n => at(G, n) && !G.bands.some(x => x !== b && K(x.q, x.r) === n) && !(at(G, n).b === 'seat' && at(G, n).own === 'p')).sort((x, y) => kd(x, K(tgt.q, tgt.r)) - kd(y, K(tgt.q, tgt.r)))[0]; if (!nx) return;
   const c = at(G, nx), p = G.parties.find(p => K(p.q, p.r) === nx), S = sc(G);
   if (p) { // someone is standing in the way
-    if (rnd(G) < winP(force(G, p, nx, 'guard') * 1.2, b.str)) { scar(G); G.bands = G.bands.filter(x => x !== b); tally(G, 'w', 1); say(G, `${p.name} stopped ${b.name.toLowerCase()} on the road`, 'w'); } else { hurt(G, p, 1); say(G, `${b.name} pushed ${p.name} aside`, 'w'); b.str *= .8; }
+    did(G, 'fight'); if (rnd(G) < winP(force(G, p, nx, 'guard') * 1.2, b.str)) { did(G, 'win'); scar(G); G.bands = G.bands.filter(x => x !== b); tally(G, 'w', 1); say(G, `${p.name} stopped ${b.name.toLowerCase()} on the road`, 'w'); } else { hurt(G, p, difOf(G).hurt); say(G, `${b.name} pushed ${p.name} aside`, 'w'); b.str *= .8; }
     return;
   }
   if (c.own === 'p') {
-    const fort = Math.max(0, ...[nx, ...nbs(nx)].map(n => at(G, n)).filter(x => x && x.own === 'p' && (x.b === 'w' || x.b === 'town')).map(x => x.tier + 1));
-    const F = p => force(G, p, nx, 'guard'), g = G.parties.filter(p => p.kind === 'war' && kd(K(p.q, p.r), nx) === 1).sort((x, y) => F(y) - F(x))[0]; // a warband next door comes to help
-    const D = ((2 + fort * 1.6) * S * .9 + might(G) * .25 + (g ? F(g) * .5 : 0)) * (has1(G, 'wall') ? 1.5 : 1);
-    G.bands = G.bands.filter(x => x !== b);
-    if (rnd(G) < winP(b.str, D)) {
-      const lost = has1(G, 'wall') ? 0 : Math.min(G.res.goods, Math.round(6 * S)); G.res.goods -= lost;
+    const { D, g } = guardOf(G, nx), Z = difOf(G), W = shelter(G, nx), broke = rnd(G) < winP(b.str, D) && !W; did(G, 'fight');
+    if (broke && (b.hits = (b.hits || Z.hits) - 1) > 0) b.str *= .75; else G.bands = G.bands.filter(x => x !== b); // on harder levels a band that wins comes on again
+    if (broke) {
+      const cut = v => has1(G, 'wall') ? 0 : Math.min(v, Math.max(Math.round(6 * S), Math.round(v * Z.take))), lost = cut(G.res.goods), eat = Z.take && !has1(G, 'wall') ? Math.round(G.res.food * Z.take) : 0; G.res.goods -= lost; G.res.food -= eat;
       if (c.b === 'town' || !c.b) { if (!c.b && G.age && typeof b.own === 'number') c.own = nbs(nx).some(n => at(G, n) && at(G, n).own === b.own) ? b.own : null; } else if (--c.tier <= 0) { c.b = null; c.tier = 0; c.pair = null; c.ruin = 1; }
-      say(G, `${b.name} struck${c.who ? ` ${c.who}'s land` : ''} and took ${lost ? `${lost} goods` : 'nothing'}`, 'w'); log(G, `${b.name} came over the ridge. ${lost ? `${lost} goods lost.` : 'They carried nothing away.'}`); G.alarm = nx; if (g && rnd(G) < .5) hurt(G, g, 1);
-    } else { tally(G, 'w', .5); say(G, g ? `${g.name} helped drive off ${b.name.toLowerCase()}` : `${b.name} were driven off`, 'w'); }
+      say(G, `${b.name} struck${c.who ? ` ${c.who}'s land` : ''} and took ${lost || eat ? [lost && `${lost} goods`, eat && `${eat} food`].filter(Boolean).join(' and ') : 'nothing'}`, 'w'); log(G, `${b.name} came over the ridge. ${lost || eat ? `${[lost && `${lost} goods`, eat && `${eat} food`].filter(Boolean).join(' and ')} lost.` : 'They carried nothing away.'}`); G.alarm = nx; if (g && rnd(G) < .5) hurt(G, g, 1);
+    } else { did(G, 'win'); tally(G, 'w', .5); say(G, W ? `${b.name} broke on ${low(W.n)}` : g ? `${g.name} helped drive off ${b.name.toLowerCase()}` : `${b.name} were driven off`, 'w'); }
     return;
   }
   [b.q, b.r] = UK(nx);
@@ -636,6 +649,7 @@ function forecast(G, pk) {
   } else if (own.length >= 4) { o.b = water >= 3 ? 't' : ['forest', 'hill', 'mtn'].includes(t) ? 'm' : 'g'; o.tier = 1; o.parts = [`${own.length} settled spaces`]; o.wild = 1; }
   if (o.b === 't' || o.b === 'm' || o.pair && /[mt]/.test(o.pair)) o.sea = water >= 2;
   const big = own.filter(c => c.who).sort((a, b) => (b.tier || 0) - (a.tier || 0))[0]; if (big) o.who = big.who;
+  const h = kids.find(c => c.proj); if (h && h.own === 'p') o[isDone(h.proj) ? 'work' : 'unfinished'] = h.proj.i;
   return o;
 }
 const title = (o, age) => {
@@ -655,13 +669,13 @@ function turnAge(G) {
   const F = {};
   for (const pk in par) if (par[pk] >= 4) F[pk] = forecast(G, pk);
   const nextAge = G.age + 1;
-  let sea = 0;
+  let sea = 0; const works = [];
   for (const pk in F) {
     const o = F[pk], [q, r] = UK(pk), c = core[pk] = { q, r, t: o.seat && o.t === 'water' ? 'grass' : o.t, seen: o.seen >= 3 || o.own ? 1 : 0, own: o.own ? 'p' : null };
     if (o.mark) c.mark = o.mark;
     if (o.b) { c.b = o.b; c.tier = o.tier; if (o.pair) c.pair = o.pair; if (o.who) c.who = o.who; if (o.folk) c.folk = c.name = o.folk; }
     if (c.t === 'water' && c.b && c.b !== 't') c.t = 'grass';
-    if (o.whole) c.whole = 1;
+    if (o.whole) c.whole = 1; if (o.work !== undefined) { c.relic = { i: o.work }; works.push({ i: o.work, k: pk }); }
     if (o.sea && (o.pair === 'mt' || o.b === 't')) sea++;
     if (o.own && !o.seat && (o.b || o.whole)) led.push({ k: pk, f: o.b === 'town' ? 'town' : o.b, w: (o.tier || 0) * 2 + (o.pair ? 1 : 0) + (o.whole ? 1 : 0) + (o.folk ? 3 : 0), from: o.parts && o.parts.length ? o.parts.join(', ') : `${o.held} spaces`, to: title(o, nextAge), why: o.b === 'town' ? 'A bit of everything, so everyone came' : o.pair ? Cap(PAIR[o.pair][1]) : o.whole ? 'All seven held, so it yields more' : '', tier: o.tier, whole: o.whole });
   }
@@ -691,12 +705,12 @@ function turnAge(G) {
   const carry = { food: Math.min(G.res.food, 40 * sc(G)) * .5, goods: Math.min(G.res.goods, 40 * sc(G)) * .5 };
   if (sea) G.perm.sea = 1;
   log(G, `The ${AGES[G.age].name} ended. They called us ${charName(ch)}.`);
-  Object.assign(G, { age: nextAge, turn: 1, trail: {}, road, bands: [], units: [], gen: null, plea: 0, corpsTold: [], corpsLast: null, mods: {}, tally: { g: 0, m: 0, t: 0, w: 0, l: 0 }, ageCards: [], stage: 0, built: 0, trialDone: 0, test: Math.floor(rnd(G) * TRIALS[nextAge].length), ready: 0, queue: [], toasts: [], free: { claim: 1, build: 1 } });
+  Object.assign(G, { age: nextAge, turn: 1, trail: {}, road, bands: [], units: [], gen: null, plea: 0, projTold: [], corpsTold: [], corpsLast: null, mods: {}, tally: { g: 0, m: 0, t: 0, w: 0, l: 0 }, ageCards: [], stage: 0, built: 0, trialDone: 0, test: Math.floor(rnd(G) * TRIALS[nextAge].length), ready: 0, queue: [], toasts: [], free: { claim: 1, build: 1 } });
   G.tally[ch.p] = 2; G.tally[ch.s] = 1; // habits carry over, but can be outgrown
   G.parties = [];
   const lostL = G.lost.filter(l => l.st === 'out').map(l => ({ name: l.name, kind: l.kind }));
   makeWorld(G, core, [...fates(G, ch.p === 'w'), ...old2]);
-  G.held0 = mine(G).length;
+  G.held0 = mine(G).length; projSync(G);
   G.res = { food: Math.round(carry.food + 8 * sc(G)), goods: Math.round(carry.goods + 8 * sc(G)), lore: 0 };
   for (const c of mine(G)) reveal(G, c.q, c.r, 1);
   const line = p => p && p.name;
@@ -706,7 +720,7 @@ function turnAge(G) {
   if (ch.p === 't') addParty(G, 'way'); if (ch.p === 'g') G.free.claim += 3; if (ch.p === 'm') G.free.build += 2; if (ch.p === 'l') G.queue.push({ type: 'cards' });
   if (has1(G, 'ghosts')) G.queue.push({ type: 'cards' });
   G.stage = 0; stageCheckQuiet(G); goalsFrom(G);
-  return { led, lost: lostL, road: roadL, ch, trad, folk: folkL, sea, from: { held: Object.values(old.cells).filter(c => c.own === 'p').length, know: Object.values(old.cells).filter(c => c.seen).length }, to: { held: G.held0, know: Object.values(core).filter(c => c.seen).length } };
+  return { led, works, lost: lostL, road: roadL, ch, trad, folk: folkL, sea, from: { held: Object.values(old.cells).filter(c => c.own === 'p').length, know: Object.values(old.cells).filter(c => c.seen).length }, to: { held: G.held0, know: Object.values(core).filter(c => c.seen).length } };
 }
 function stageCheckQuiet(G) { const S = AGES[G.age].stages, n = mine(G).length; while (G.stage < 2 && n >= S[G.stage + 1][1]) G.stage++; }
 function contactText(G, r) {
