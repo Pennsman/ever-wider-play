@@ -33,6 +33,20 @@ function site(c, x, y, i, P, a, f) {
   const top = Math.max(26, H * .72 + 9); for (const u of [-32, -16, 1, 17, 33]) line(c, wood, 1.9, x + u, y + 5 - Math.abs(u) * .1, x + u, y - top - (u % 2 ? 0 : 4)); for (let v = 11; v < top; v += 13) { line(c, '#c99a5c', 2.6, x - 34, y - v, x + 35, y - v); line(c, 'rgba(60,30,40,.4)', .9, x - 34, y - v + 1.8, x + 35, y - v + 1.8); } line(c, wood, 1.2, x - 32, y + 2, x - 16, y - 24); line(c, wood, 1.2, x + 33, y + 2, x + 17, y - 24); for (const u of [-2, 2]) line(c, '#b98b55', 1.2, x + 9 + u, y + 7, x + 7 + u, y - 24); for (let v = 0; v < 6; v++) line(c, '#b98b55', 1, x + 6.6, y + 3 - v * 4.6, x + 11, y + 3 - v * 4.6);
   const X = x - 24, Y = y + 5; line(c, '#6b4630', 2.8, X, Y, X, y - top - 14); line(c, '#6b4630', 2.2, X - 7, y - top - 8, X + 22, y - top - 17); line(c, '#3a2c26', 1, X, y - top - 14, X + 22, y - top - 17, X + 22, y - top - 1); crate(c, X + 22, y - top + 5, 6); logs(c, x + 24, y + 13, 3); for (let u = 0; u < 5; u++) { const q = x - 22 + (u % 3) * 6 + (u > 2 ? 3 : 0), v = y + 14 - (u > 2 ? 4 : 0); poly(c, sunny(stone), q - 3, v - 4, q + 2, v - 3.4, q + 2, v, q - 3, v - .6); poly(c, dusky(stone), q + 2, v, q + 4, v - 1.4, q + 4, v - 4.8, q + 2, v - 3.4); } flag(c, x + 17, y - top, 9, CALL[PROJECTS[i].f].col);
 }
+// A space's own building going up: a bare frame on open ground, or planks and a ladder against what already stands
+function scaffold(c, x, y, e, P, a) {
+  const wood = '#8a5d38', pale = '#c99a5c', dark = 'rgba(60,30,40,.4)', stone = ['#b8ae9c', '#dcb888', '#b9bcc4', '#efe2c6'][a], col = CALL[e.wip.f].col, sea = e.t === 'water';
+  const ladder = (X, Y, h) => { for (const u of [-2, 2]) line(c, '#b98b55', 1.2, X + u, Y, X + u - 1.5, Y - h); for (let v = 3; v < h; v += 4.4) line(c, '#b98b55', 1, X - 2.4, Y - v, X + 1.4, Y - v); };
+  const pile = (X, Y) => { for (let u = 0; u < 4; u++) { const q = X + (u % 3) * 6 + (u > 2 ? 3 : 0), v = Y - (u > 2 ? 4 : 0); poly(c, sunny(stone), q - 3, v - 4, q + 2, v - 3.4, q + 2, v, q - 3, v - .6); poly(c, dusky(stone), q + 2, v, q + 4, v - 1.4, q + 4, v - 4.8, q + 2, v - 3.4); } };
+  if (e.wip.up) { const X = x + 13, Y = y + 13; ell(c, 'rgba(40,24,40,.2)', X, Y + 1, 17, 4); for (const u of [-13, 0, 13]) line(c, wood, 1.9, X + u, Y, X + u, Y - 31 - (u ? 0 : 4)); for (const v of [11, 23]) { line(c, pale, 2.6, X - 15, Y - v, X + 15, Y - v); line(c, dark, .9, X - 15, Y - v + 1.8, X + 15, Y - v + 1.8); } line(c, wood, 1.1, X - 13, Y - 2, X, Y - 22); ladder(X + 8, Y + 1, 22); flag(c, X, Y - 34, 8, col); pile(x - 22, y + 18); return; }
+  if (!sea) { ell(c, 'rgba(120,92,60,.42)', x, y + 6, 27, 11); poly(c, shade(stone, -.1), x - 18, y + 5, x + 6, y + 9, x + 19, y + 3, x - 5, y - 1); }
+  const B = [[-17, 4], [5, 8], [18, 2], [-4, -2]], h = 21, up = ([u, v]) => [x + u, y + v - h], ridge = [[x - 11, y - h - 11], [x + 11.5, y - h - 7]];
+  for (const b of [B[3], B[2], B[0], B[1]]) line(c, wood, 2.2, x + b[0], y + b[1] + (sea ? 5 : 0), ...up(b)); // posts, plates, rafters
+  for (let i = 0; i < 4; i++) line(c, pale, 1.9, ...up(B[i]), ...up(B[(i + 1) % 4])); line(c, pale, 2.2, ...ridge[0], ...ridge[1]);
+  for (const [b, q] of [[0, 0], [3, 0], [1, 1], [2, 1]]) line(c, wood, 1.7, ...up(B[b]), ...ridge[q]);
+  for (let i = 0; i < 3; i++) { const v = 3 + i * 4; line(c, pale, 3, x - 17, y + 3 - v, x + 5, y + 7 - v); line(c, dark, .8, x - 17, y + 4.8 - v, x + 5, y + 8.8 - v); } // the first planks of a wall
+  ladder(x + 11, y + 8, 25); flag(c, ridge[0][0], ridge[0][1], 9, col); if (!sea) { logs(c, x - 24, y + 17, 3); pile(x + 14, y + 17); }
+}
 // Where a space's own project and the one its flower brought along both stand. A seat keeps its middle; the work rises behind its shoulder.
 function placeWorks(c, x, y, e, P, a) {
   const two = e.proj && e.relic, home = e.b === 'seat', X = home ? x - 13 : x, Y = home ? y - 9 : y + 1;

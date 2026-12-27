@@ -169,7 +169,7 @@ function valley(G, cells) {
 }
 
 function hero(G) { const h = G.heroes.shift(); G.heroes.push(h); return h; }
-const roomBy = (G, k) => [k, ...nbs(k)].find(x => at(G, x) && at(G, x).t !== 'water' && (!at(G, x).own || at(G, x).own === 'p') && !G.parties.some(p => K(p.q, p.r) === x)) || k;
+const roomBy = (G, k) => [k, ...nbs(k)].find(x => at(G, x) && at(G, x).t !== 'water' && (!at(G, x).own || at(G, x).own === 'p') && !G.parties.some(p => K(p.q, p.r) === x) && !(G.raising || []).some(u => u.k === x)) || k;
 function addParty(G, kind, k = '0,0', name, u) {
   const [q, r] = UK(roomBy(G, k)), p = { id: G.uid++, kind, q, r, hp: 3, name: name || hero(G), steps: 0 }; if (u !== undefined && u !== null) { p.u = u; } if (has1(G, 'whole')) p.tough = 1; p.hp = maxHp(p);
   p.mv = maxMv(G, p); G.parties.push(p); reveal(G, q, r, 1); return p;
@@ -281,7 +281,7 @@ const isWinter = G => G.age === 0 && G.turn % 4 === 0;
 const pct = v => Math.max(.35, 1 + v / 100);
 const claimCost = G => Math.round((5 + .5 * Math.max(0, mine(G).length - G.held0)) * cs(G) * pct(mod(G, 'claim') - 6 * G.lvl.g));
 const buildCost = (G, c, f) => Math.round((6 + .6 * G.built) * cs(G) * (c.b ? (1.3 + .7 * c.tier) * (has1(G, 'kiln') ? .6 : 1) : 1) * pct(mod(G, 'build') - 6 * G.lvl.m));
-const recruitCost = (G, kind, u) => Math.round((kind === 'war' ? 11 : 9) * (u === undefined || u === null ? 1 : 1 + .1 * CARDS[u].r) * cs(G) * (1 + .3 * Math.max(0, G.parties.length - 2)) * pct(mod(G, 'crew') + (kind === 'war' ? mod(G, 'war') : 0)));
+const recruitCost = (G, kind, u) => Math.round((kind === 'war' ? 11 : 9) * (u === undefined || u === null ? 1 : 1 + .1 * CARDS[u].r) * cs(G) * (1 + .3 * Math.max(0, G.parties.length + (G.raising || []).length - 2)) * pct(mod(G, 'crew') + (kind === 'war' ? mod(G, 'war') : 0)));
 const loreNeed = G => Math.round((10 + 6 * G.ageCards.length) * cs(G) * pct(-6 * G.lvl.l - (has1(G, 'dream') ? 10 : 0) + mod(G, 'learn')));
 
 const nearParty = (G, k) => G.parties.find(p => kd(K(p.q, p.r), k) <= 1);
@@ -299,7 +299,7 @@ function claim(G, k) {
   stageCheck(G); return true;
 }
 function canBuild(G, c, f) {
-  if (!c || c.own !== 'p' || c.b === 'seat' || c.b === 'town') return false;
+  if (!c || c.own !== 'p' || c.b === 'seat' || c.b === 'town' || c.wip) return false;
   if (c.t === 'water' && f !== 't') return false;
   if (c.b && c.b !== f) return false;
   return !c.b || c.tier < 3;
@@ -308,15 +308,20 @@ function build(G, k, f) {
   const c = at(G, k); if (!canBuild(G, c, f)) return false;
   const cost = buildCost(G, c, f);
   if (G.free.build > 0 && !c.b) G.free.build--; else if (G.res.goods >= cost) G.res.goods -= cost; else return false;
-  if (c.b) c.tier++; else { c.b = f; c.tier = 1; c.who = c.who || hero(G); }
-  G.built++; tally(G, f, 1);
-  if (f === 't') wearPath(G, k, '0,0', 2);
-  return true;
+  c.wip = c.b ? { f, up: 1 } : { f }; G.built++; return true; // paid for now, standing when the next turn starts
 }
-function clearCell(G, k) { const c = at(G, k); if (c.own === 'p' && c.b && c.b !== 'seat' && c.b !== 'town') { c.b = null; c.tier = 0; c.pair = null; return true; } }
+function finishWork(G) { // what was paid for last turn: buildings stand, new parties are ready to walk
+  for (const c of cellsOf(G)) if (c.wip) {
+    const { f, up } = c.wip, k = K(c.q, c.r); delete c.wip; if (!canBuild(G, c, f) || !c.b !== !up) { say(G, 'A building was lost before it was finished', 'm'); continue; }
+    if (up) c.tier++; else { c.b = f; c.tier = 1; c.who = c.who || hero(G); }
+    tally(G, f, 1); if (f === 't') wearPath(G, k, '0,0', 2);
+  }
+  const L = G.raising || []; G.raising = []; for (const u of L) { const p = addParty(G, u.kind, u.k, u.name, u.u); p.id = u.id; if (u.kind === 'war') tally(G, 'w', 1); else tally(G, 't', .5); }
+}
+function clearCell(G, k) { const c = at(G, k); if (c.own === 'p' && c.b && !c.wip && c.b !== 'seat' && c.b !== 'town') { c.b = null; c.tier = 0; c.pair = null; return true; } }
 function recruit(G, kind, u) {
   const cost = recruitCost(G, kind, u); if (G.res.goods < cost) return null;
-  G.res.goods -= cost; const p = addParty(G, kind, '0,0', null, u); p.mv = 0; if (kind === 'war') tally(G, 'w', 1); else tally(G, 't', .5); return p;
+  G.res.goods -= cost; const p = { id: G.uid++, kind, name: hero(G), k: roomBy(G, '0,0') }; if (u !== undefined && u !== null) p.u = u; (G.raising = G.raising || []).push(p); return p; // they gather this turn
 }
 
 // ---- Movement ----
@@ -542,7 +547,7 @@ function endTurn(G) {
   const f = inc.food - winterCost(G);
   G.res.food += f; G.res.goods += inc.goods; G.res.lore += inc.lore;
   if (G.res.food < 0) {
-    G.res.food = 0; const c = mine(G).filter(c => !c.b).sort((a, b) => dist(b.q, b.r) - dist(a.q, a.r))[0];
+    G.res.food = 0; const c = mine(G).filter(c => !c.b && !c.wip).sort((a, b) => dist(b.q, b.r) - dist(a.q, a.r))[0];
     if (c && !has1(G, 'frost')) { c.own = null; say(G, 'Hunger: a family left the edge of your land', 'g'); log(G, 'A hungry season. One household walked away.'); }
   }
   projTurn(G);
@@ -562,7 +567,7 @@ function endTurn(G) {
 
   farTurn(G);
 
-  G.turn++;
+  G.turn++; finishWork(G);
   G.lost.forEach(L => { if (L.st === 'back' && G.turn >= L.at) { L.st = 'home'; G.queue.push({ type: 'back', l: L.id }); } });
   G.parties.forEach(p => { p.mv = maxMv(G, p); if ((skill(p).heal || has1(G, 'whole') || mod(G, 'heal') || at(G, K(p.q, p.r)).own === 'p') && p.hp < maxHp(p)) p.hp++; });
   const T = trialOf(G);
@@ -635,7 +640,7 @@ function bandMove(G, b) {
 const PLUR = { g: ['garden', 'gardens'], m: ["knapper's yard", "knappers' yards"], t: ['swap ground', 'swap grounds'], w: ['palisade', 'palisades'], l: ['story circle', 'story circles'] };
 const bLabel = (a, f, n) => { if (!a) return PLUR[f][n > 1 ? 1 : 0]; const s = AGES[a].b[f].toLowerCase(); return n > 1 && !/s$/.test(s) ? s.replace(/y$/, 'ie') + 's' : s; };
 function forecast(G, pk) {
-  const [P, Q] = UK(pk), kids = kidsOf(P, Q).map(k => at(G, k)).filter(Boolean);
+  const [P, Q] = UK(pk), kids = kidsOf(P, Q).map(k => at(G, k)).filter(Boolean).map(c => c.wip && c.own === 'p' ? { ...c, b: c.wip.f, tier: c.b ? c.tier + 1 : 1 } : c); // work under way counts as done
   const own = kids.filter(c => c.own === 'p'), pts = { g: 0, m: 0, t: 0, w: 0, l: 0 }, cnt = { g: 0, m: 0, t: 0, w: 0, l: 0 }; let town = 0;
   own.forEach(c => { if (c.b === 'town') town += c.tier; else if (c.b && c.b !== 'seat') { pts[c.b] += c.tier; cnt[c.b]++; if (c.pair) c.pair.split('').forEach(f => pts[f] += .5); } });
   const tc = {}; kids.forEach(c => tc[c.t] = (tc[c.t] || 0) + (c.t === 'water' ? .8 : 1));
@@ -668,7 +673,7 @@ function charOf(T) { const o = CK.slice().sort((a, b) => T[b] - T[a]); return { 
 const charName = c => `the ${CALL[c.s].adj} ${CALL[c.p].who}`;
 
 function turnAge(G) {
-  if (G.age >= 3) return null;
+  if (G.age >= 3) return null; finishWork(G);
   const old = { age: G.age, R: G.R, cells: G.cells, trail: G.trail, road: G.road, rivals: G.rivals, turn: G.turn, people: people(G), stage: G.stage };
   const led = [], core = {}, par = {};
   Object.keys(G.cells).forEach(k => { const p = parentOf(k); par[p] = (par[p] || 0) + 1; });

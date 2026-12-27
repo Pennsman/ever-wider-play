@@ -154,7 +154,7 @@ function paint(c, M, keys, o = {}) {
   const d = [1.2, .95, .8, .62][a], kinds = KINDS[a], few = z === 'ink' ? .72 : 1, big = z === 'ink' ? 1.18 : 1, wild = k => !C[k].b;
   const plant = (X, Y, s, kind, v) => { if (onTrack(X, Y)) return; if (LIVE) { LIVE.solid(X, Y, s * .6, s * .7); LIVE.solid(X, Y, s * .25, s); } if (dio) { v = Math.max(-1, Math.min(1, v * .7 + sweep(X, Y) * .8)); put(-1e5, () => treeShade(c, X, Y, s)); } put(Y, () => K9.tree(c, X, Y, s * big, P, kind, v, a, dio)); }, hump = (X, Y, w, h, v) => { if (LIVE && z !== 'pap') { LIVE.solid(X, Y, w * 1.7, h * .5); LIVE.solid(X, Y, w, h * .95); } if (dio) { w *= 1.18; h *= 1.22; put(-1e5, () => hillShade(c, X, Y, w, h)); } put(Y, () => K9.mound(c, X, Y, w, h, P, v, a)); }, rise = (X, Y, w, h, sn) => { if (LIVE) for (const t of [.25, .5, .75, .95]) LIVE.solid(X, Y, w * 1.15 * (1.1 - t), h * t); if (dio) { w *= 1.2; h *= 1.22; } if (dio) put(-1e5, () => peakShade(c, X, Y, w, h)); put(Y, () => K9.peak(c, X, Y, w, h, P, sn, a)); };
   for (const [k, e] of list) {
-    if (!by(k, 60)) continue; const [x, y] = pxk(k), R = seeded(k), t = e.t, busy = !!(e.b || e.mark || e.site), g = mate[k], N = nbs(k), open = i => !(g && g.set.has(N[i])); // open: no neighbour of our own kind on that side
+    if (!by(k, 60)) continue; const [x, y] = pxk(k), R = seeded(k), t = e.t, busy = !!(e.b || e.wip || e.mark || e.site), g = mate[k], N = nbs(k), open = i => !(g && g.set.has(N[i])); // open: no neighbour of our own kind on that side
     const ring = m => { const out = []; for (let i = 0; i < m; i++) { const h = R() * TAU, r = (busy ? .74 + R() * .14 : Math.sqrt(R()) * .84) * S, side = Math.round(h / (TAU / 6)) % 6; if (busy && !open(side)) continue; out.push([x + Math.cos(h) * r * .9, y + Math.sin(h) * r * .86 + 5]); } return out; }, one = () => ring(1)[0] || [x, y - S * .8];
     if (dio && t !== 'mtn' && t !== 'hill') {
       if (t === 'forest') { const n = Math.round((busy ? 8 : 24) / d ** 1.3), m = [ring(1)[0], ring(1)[0]]; ring(n).forEach(([X, Y], i) => { const g = !busy && i % 3 && m[i % 2]; if (g) { X += (g[0] - X) * .3; Y += (g[1] - Y) * .3; } plant(X, Y, (12 + R() ** 1.4 * 15) * d, R() < .6 ? kinds[0] : kinds[1], R() * 2 - 1); }); }
@@ -191,8 +191,9 @@ function paint(c, M, keys, o = {}) {
   for (const [k, e] of list) {
     if (!by(k, 60)) continue; const [x, y] = pxk(k), R = seeded(k, 5), rv = typeof e.own === 'number' ? M.rivals.find(r => r.id === e.own) : null;
     put(y + 9, () => {
-      if (e.ruin && !e.b) { line(q, '#3b2f2b', 3, x - 8, y + 8, x - 8, y - 4); line(q, '#3b2f2b', 3, x + 4, y + 9, x + 5, y - 1); line(q, '#3b2f2b', 2.4, x - 9, y - 1, x + 9, y + 5); }
+      if (e.ruin && !e.b && !e.wip) { line(q, '#3b2f2b', 3, x - 8, y + 8, x - 8, y - 4); line(q, '#3b2f2b', 3, x + 4, y + 9, x + 5, y - 1); line(q, '#3b2f2b', 2.4, x - 9, y - 1, x + 9, y + 5); }
       if (e.b) building(q, x, y, a, { ...e, whole: 0, chief: mate[k].chief === k, tier: e.b === 'seat' ? 1 + (M.stage || 0) : e.tier, col: rv && rv.col }, P, R);
+      if (e.wip) { level(y + 13); scaffold(q, x, y, e, P, a); }
       if (e.mark) level(e.b ? y - 8 : y + 9); if (e.mark) e.b ? landmark2(q, x, y, e, P) : landmark(q, x, y, e.mark.i, P, e.mark.lv);
     });
   }
