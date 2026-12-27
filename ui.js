@@ -58,7 +58,7 @@ function frame(t) {
   if (!G) return; if (cine) return cine(t); if (!$('start').hidden) return living(t); if (dirty) rebake(); roll();
   const sh = FX.jolt(), hold = cam; if (sh) cam = { ...cam, x: cam.x + sh[0] / cam.z, y: cam.y + sh[1] / cam.z };
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = P().fog; ctx.fillRect(0, 0, W, H);
-  ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y); drawFog(ctx, G.age, cam.x, cam.y, (W + H) / cam.z); const calm = long || arms; blit(map); FX.play(ctx, 1); if (!calm) FX.ground(ctx, G, map, t, view()); stir(t); if (!calm) FX.air(ctx, G, map, t, view(), W, H, dpr);
+  ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y); drawFog(ctx, G.age, cam.x, cam.y, (W + H) / cam.z); const calm = long || arms; blit(map); FX.play(ctx, 1); stir(t); if (!calm) FX.ground(ctx, G, map, t, view()); if (!calm) FX.air(ctx, G, map, t, view(), W, H, dpr);
   overlay(t); FX.play(ctx); cam = hold;
 }
 const view = (z = cam.z, x = cam.x, y = cam.y) => ({ x, y, z, w: W / z / 2, h: H / z / 2, still });
@@ -423,7 +423,7 @@ function turning() {
         for (let i = q.k.length - 1; i >= 0; i--) { const [x, y, sx, sy] = q.k[i], v = ease(u * 1.35 - (i ? (i - 1) * .05 : 0)), s = S * 2.1 * (1 + Math.sin(v * Math.PI) * .16 - v * .4), lift = Math.sin(v * Math.PI) * 20; c.save(); c.translate(X + (x - X) * (1 - v), Y + (y - Y) * (1 - v)); c.rotate(v * v * (i ? 1.05 : 0)); c.globalAlpha = .3 * (1 - v); c.fillStyle = '#140c30'; hexPath(c, 8 + lift * .5, 6 + lift * .7, s * .46); c.fill(); c.globalAlpha = 1 - ease((v - .72) / .28); c.drawImage(sheet, sx, sy, tw, tw, -s / 2, -s / 2 - lift, s, s); c.restore(); }
         c.globalCompositeOperation = 'lighter'; c.globalAlpha = u < 1 ? e ** 4 * .8 : .8 * (1.5 - u) * 2; FX.put(c, gold, X, Y, S * (3 + e * 5)); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; }
     }
-    if (f > T0) { const r = R / RT7; space(); c.save(); if (!swept) { c.beginPath(); c.arc(0, 0, r, 0, TAU); c.clip(); } drawFog(c, G.age, 0, 0, (W + H) / z); blit(map); FX.ground(c, G, map, t, view(z, 0, 0)); stir(t, z, 0, 0); if (swept) FX.air(c, G, map, t, view(z, 0, 0), W, H, dpr); c.restore();
+    if (f > T0) { const r = R / RT7; space(); c.save(); if (!swept) { c.beginPath(); c.arc(0, 0, r, 0, TAU); c.clip(); } drawFog(c, G.age, 0, 0, (W + H) / z); blit(map); stir(t, z, 0, 0); FX.ground(c, G, map, t, view(z, 0, 0)); if (swept) FX.air(c, G, map, t, view(z, 0, 0), W, H, dpr); c.restore();
       space(); c.globalCompositeOperation = 'lighter'; const d = r * 2 / .955; if (!swept) { c.globalAlpha = 1; FX.put(c, halo, 0, 0, d); c.globalAlpha = .3 * Math.min(1, r / S / 5); FX.put(c, halo, 0, 0, d * .82); }
       const b = Math.max(0, 1 - (f - T0) / .3); if (b) { c.rotate(t / 5000); c.globalAlpha = b * .55; FX.put(c, ray, 0, 0, S * 16 * (1.3 - b * .5)); c.globalAlpha = b * .7; FX.put(c, gold, 0, 0, S * 8 * b); } c.globalCompositeOperation = 'source-over'; }
     full(); // rising through the cloud, then one long sweep of light over the new country
@@ -523,7 +523,7 @@ function scenery(a) { const id = LOOK + a; if (SHOW.L[id]) return SHOW.L[id]; co
 function living(t) {
   if (!SHOW) return; const s = SHOW; if (s.look !== LOOK) { s.look = LOOK; s.L = {}; s.next = null; s.wave = 0; theme(); } s.t0 = s.t0 || t; const now = scenery(s.at), c = ctx, wide = W > 820, z = (wide ? Math.max(1.12, W / 1150) : .92) * (1 + (still ? 0 : Math.sin(t / 17000) * .05)), x = (wide ? -W * .2 : 0) / z + (still ? 0 : Math.sin(t / 13000) * 26), y = (wide ? 0 : H * .2) / z + (still ? 0 : Math.cos(t / 15000) * 16);
   if (!still && !s.next && t - s.t0 > 13000) { s.next = scenery((s.at + 1) % 4); s.wave = 0; }
-  const one = ({ M, m }) => { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = palOf(M.age).fog; c.fillRect(0, 0, W, H); c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-x, -y); drawFog(c, M.age, x, y, (W + H) / z); blit(m); const V = view(z, x, y); FX.ground(c, M, m, t, V); stir(t, z, x, y, M, m); FX.air(c, M, m, t, V, W, H, dpr); };
+  const one = ({ M, m }) => { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = palOf(M.age).fog; c.fillRect(0, 0, W, H); c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-x, -y); drawFog(c, M.age, x, y, (W + H) / z); blit(m); const V = view(z, x, y); stir(t, z, x, y, M, m); FX.ground(c, M, m, t, V); FX.air(c, M, m, t, V, W, H, dpr); };
   one(now); if (s.next) { s.wave = s.wave || t; const u = (t - s.wave) / 3400, X = W / 2 - x * z, Y = H / 2 - y * z, D = Math.hypot(Math.max(X, W - X), Math.max(Y, H - Y)) * 1.08, r = D * Math.max(0, u) ** 1.8; c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.beginPath(); c.arc(X, Y, r, 0, TAU); c.clip(); one(s.next); c.restore(); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.globalCompositeOperation = 'lighter'; FX.put(c, FX.halo('#ffcf7a'), X, Y, r * 2 / .955); c.globalAlpha = Math.max(0, 1 - u * 2); FX.put(c, FX.glow('#ffe2a0'), X, Y, 420 * z * (.4 + u)); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; if (u >= 1) { s.at = (s.at + 1) % 4; s.next = null; s.t0 = t; } }
 }
 function start() {

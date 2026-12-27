@@ -36,16 +36,17 @@ function site(c, x, y, i, P, a, f) {
 // Where a space's own project and the one its flower brought along both stand. A seat keeps its middle; the work rises behind its shoulder.
 function placeWorks(c, x, y, e, P, a) {
   const two = e.proj && e.relic, home = e.b === 'seat', X = home ? x - 13 : x, Y = home ? y - 9 : y + 1;
-  if (e.relic) { c.save(); const s = two ? .66 : home ? .85 : 1, u = X - (two ? 17 : 0), v = Y - (two ? 8 : 0); c.translate(u, v); c.scale(s, s); const on = LIVE; LIVE = null; drawWork(c, 0, 0, e.relic.i, P, Math.max(0, a - 1)); LIVE = on; c.restore(); if (LIVE) LIVE.solid(u, v, 40 * s, 30 * s); }
-  if (e.proj) drawWork(c, X + (two ? 11 : 0), Y, e.proj.i, P, a, isDone(e.proj) ? 1 : e.proj.paid / e.proj.of);
+  if (e.relic) { level(Y + 1 - (two ? 8 : 0)); c.save(); const s = two ? .66 : home ? .85 : 1, u = X - (two ? 17 : 0), v = Y - (two ? 8 : 0); c.translate(u, v); c.scale(s, s); const on = LIVE; LIVE = null; drawWork(c, 0, 0, e.relic.i, P, Math.max(0, a - 1)); LIVE = on; c.restore(); if (LIVE) LIVE.solid(u, v, 40 * s, 30 * s); }
+  if (e.proj) level(Y + 1); if (e.proj) drawWork(c, X + (two ? 11 : 0), Y, e.proj.i, P, a, isDone(e.proj) ? 1 : e.proj.paid / e.proj.of);
 }
 // The wall round a whole flower (or round the one space it became), once somebody has paid for it
 function wallRound(c, edges, a, P) {
+  if (LIVE && LIVE.walls) for (const [p, q] of edges) if (Math.abs(p[0] - q[0]) > 4) for (let i = 0; i < 5; i++) { const t = (i + .5) / 5; LIVE.walls.push([p[0] + (q[0] - p[0]) * t - 4, p[0] + (q[0] - p[0]) * t + 4, p[1] + (q[1] - p[1]) * t]); }
   const s = ['#a5744a', '#dcb888', '#b9bcc4', '#efe2c6'][a], H = [11, 10, 12, 10][a], cap = a === 2 ? P.roof : a === 3 ? SLATE : 0, E = edges.map(([p, q]) => p[0] < q[0] ? [p, q] : [q, p]).sort((m, n) => m[0][1] + m[1][1] - n[0][1] - n[1][1]);
-  for (const [p, q] of E) { const dx = q[0] - p[0], dy = q[1] - p[1], n = 6, up = Math.abs(dx) < 4; poly(c, SHD, p[0], p[1], q[0], q[1] + 1, q[0] + 9, q[1] + 4, p[0] + 9, p[1] + 4); // edges that run up the page are seen from the end, as a walk along the top
+  for (const [p, q] of E) { level(Math.max(p[1], q[1])); const dx = q[0] - p[0], dy = q[1] - p[1], n = 6, up = Math.abs(dx) < 4; poly(c, SHD, p[0], p[1], q[0], q[1] + 1, q[0] + 9, q[1] + 4, p[0] + 9, p[1] + 4); // edges that run up the page are seen from the end, as a walk along the top
     if (up) { const t = Math.min(p[1], q[1]), b = Math.max(p[1], q[1]); c.fillStyle = sunny(shade(s, .16)); c.fillRect(p[0] - 3.4, t - H, 4, b - t); c.fillStyle = dusky(s); c.fillRect(p[0] + .6, t - H, 3, b - t + H * .4); for (let i = 0; i < 7; i++) { c.fillStyle = sunny(shade(s, .3)); c.fillRect(p[0] - 4, t - H + (i + .3) * (b - t) / 7, 2, 3); } continue; }
     const f = dy < 0 ? dusky(s) : sunny(s); poly(c, f, ...p, ...q, q[0], q[1] - H, p[0], p[1] - H); if (a) for (let i = 0; i < 5; i++) { const t = .1 + i * .19, h = H * (.28 + i % 2 * .34); line(c, 'rgba(60,36,60,.22)', .9, p[0] + dx * t - 2.4, p[1] + dy * t - h, p[0] + dx * t + 2.4, p[1] + dy * t - h + 4.8 * dy / dx); } else for (let i = 1; i < 9; i++) line(c, 'rgba(60,30,50,.34)', 1, p[0] + dx * i / 9, p[1] + dy * i / 9, p[0] + dx * i / 9, p[1] + dy * i / 9 - H); line(c, sunny(shade(s, .26)), 2.4, p[0], p[1] - H, q[0], q[1] - H); for (let i = 0; i < n; i++) { const t = (i + .5) / n, X = p[0] + dx * t, Y = p[1] + dy * t - H; if (a) { c.fillStyle = f; c.fillRect(X - 1.8, Y - 4.4, 3.6, 4); } else poly(c, '#e2b57c', X - 2.4, Y, X, Y - 4.6, X + 2.4, Y); } }
-  const on = LIVE; LIVE = null; E.flatMap(e => e).filter((p, i, l) => l.findIndex(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1) === i).sort((p, q) => p[1] - q[1]).forEach(p => { if (Math.round(p[0] / 34.6 + p[1] / 20) % 2 === 0) tower(c, p[0], p[1] + 2, 9, H + 9, s, cap); }); LIVE = on;
+  const on = LIVE; LIVE = null; E.flatMap(e => e).filter((p, i, l) => l.findIndex(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1) === i).sort((p, q) => p[1] - q[1]).forEach(p => { if (Math.round(p[0] / 34.6 + p[1] / 20) % 2 === 0) { level(p[1] + 2); tower(c, p[0], p[1] + 2, 9, H + 9, s, cap); } }); LIVE = on;
 }
 const rimOf = l => { const S1 = new Set(l), o = []; for (const k of l) nbs(k).forEach((n, i) => { if (!S1.has(n)) o.push([crn(k, i), crn(k, i + 1)]); }); return o; };
 // A shield with a number on it, for the military view

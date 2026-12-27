@@ -110,14 +110,14 @@ function looksLike(M, keys) {
 function bake(M, ss, bg = true, last, alive) {
   let X = Math.sqrt(3) * (M.R + .5), Y = 1.5 * (M.R + .5); for (const k in M.cells) if (M.cells[k].seen) { const e = M.cells[k]; X = Math.max(X, Math.abs(HX(e.q, e.r)) + 1.8); Y = Math.max(Y, Math.abs(HY(e.q, e.r)) + 1.8); }
   X = Math.ceil(X / 4) * 4; Y = Math.ceil(Y / 4) * 4; const W = Math.ceil(S * X * 2 + 260), H = Math.ceil(S * Y * 2 + 280); ss = Math.min(ss, Math.sqrt(16e6 / W / H)); const keys = Object.keys(M.cells), sig = looksLike(M, keys), all = [LOOK, M.age, M.stage, M.res && isWinter(M), W, H, alive].join();
-  let cv, c, part = null;
-  if (last && last.all === all) { part = keys.filter(k => sig[k] !== last.sig[k]); if (!part.length) return Object.assign(last, { sig }); cv = last.cv; } else { cv = document.createElement('canvas'); cv.width = W * ss; cv.height = H * ss; }
+  let cv, c, part = null, deep = null;
+  if (last && last.all === all) { part = keys.filter(k => sig[k] !== last.sig[k]); if (!part.length) return Object.assign(last, { sig }); cv = last.cv; deep = DEPTH.carry(last.deep, part); } else { cv = document.createElement('canvas'); cv.width = W * ss; cv.height = H * ss; }
   c = cv.getContext('2d'); c.save();
   if (part) { const r = S * 3.4, f = v => Math.floor(v * ss); c.beginPath(); for (const k of part) { const [x, y] = pxk(k), a = f(x - r + W / 2), b = f(y - r + H / 2); c.rect(a, b, f(x + r + W / 2) - a, f(y + r + H / 2) - b); } c.clip(); c.clearRect(0, 0, cv.width, cv.height); const px = part.map(pxk); VIEW = [Math.min(...px.map(p => p[0])) - r - 2, Math.min(...px.map(p => p[1])) - r - 2, Math.max(...px.map(p => p[0])) + r + 2, Math.max(...px.map(p => p[1])) + r + 2]; }
   c.scale(ss, ss); c.translate(W / 2, H / 2); LIVE = alive ? liveLayer(W, H) : null; paint(c, M, keys); const live = LIVE; LIVE = null;
   if (bg && M.lost) { const near = nearLand(M); for (const k of keys) if (M.cells[k].seen && isFar(M, k, near)) { const [x, y] = pxk(k); hexPath(c, x, y, S + .6); c.fillStyle = 'rgba(48,34,104,.26)'; c.fill(); } }
   if (bg) { const seen = k => M.cells[k] && M.cells[k].seen; LK().veil(c, M.age, palOf(M.age), [...new Set(keys.filter(seen).flatMap(nbs).filter(k => !seen(k)))], seen); }
-  VIEW = null; c.restore(); return { cv, W, H, ss, sig, all, live };
+  VIEW = null; c.restore(); return { cv, W, H, ss, sig, all, live, deep };
 }
 // A small picture of a few cells, fitted into a canvas element
 function vignette(el, M, keys, zoom = 1, o = {}) {
