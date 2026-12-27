@@ -227,8 +227,9 @@ function drawBand(c, b, x, y, a, water, t) {
 // Other peoples on the road, always over a disc of their own colour
 function drawUnit(c, u, col, x, y, a, water, t) {
   ell(c, 'rgba(8,12,18,.5)', x, y + 10, 18, 7.5); ell(c, col, x, y + 10, 15.5, 6); const dk = shade(col, -.25), lt = shade(col, .2), j = Math.sin(t / 420 + u.id) * .8;
-  if (water) { boat(c, x, y + 12 + j, u.kind === 'war' ? 28 : 23, col); return; }
+  if (water) { boat(c, x, y + 12 + j, u.kind === 'war' || u.kind === 'guard' ? 28 : 23, col); return; }
   if (u.kind === 'war') { person(c, x - 9, y + 7, 18, dk, u.id, 1); person(c, x + 9, y + 7, 18, dk, u.id + 1, 1); person(c, x, y + 11, 21, col, u.id + 2, 1); flag(c, x - 2, y - 8, 17, col); }
+  else if (u.kind === 'guard') { person(c, x - 8, y + 9, 20, col, u.id, 1); person(c, x + 8, y + 9, 20, col, u.id + 1, 1); }
   else if (u.kind === 'scout') { person(c, x, y + 10 + j, 24, col, u.id); flag(c, x + 7, y + 8, 27, lt); }
   else if (u.kind === 'trade') { const X = x + 5, Y = y + 4; for (const l of [-7, -4, 4, 7]) line(c, '#5d4634', 2, X + l, Y, X + l, Y + 8); ell(c, '#8a6a4c', X, Y - 1, 10.5, 5); poly(c, '#8a6a4c', X + 7, Y - 2, X + 12, Y - 12, X + 18, Y - 9, X + 12, Y); ell(c, lt, X - 2, Y - 7, 6.5, 5); ell(c, '#e6c069', X - 5, Y - 4, 4, 3.4); person(c, x - 11, y + 11, 20, col, u.id); }
   else { if (a) { const X = x + 7, Y = y + 2; poly(c, '#7a5638', X - 10, Y, X + 11, Y, X + 9, Y + 6, X - 8, Y + 6); c.fillStyle = '#efe3c4'; c.beginPath(); c.ellipse(X, Y, 9.5, 10, 0, Math.PI, TAU); c.fill(); for (const l of [-6, 7]) { ell(c, '#3b2a1e', X + l, Y + 7, 3.8); ell(c, '#a88058', X + l, Y + 7, 1.8); } } else person(c, x + 8, y + 7, 19, lt, u.id + 1); person(c, x - 9, y + 9, 20, col, u.id); person(c, x - 1, y + 12, 13, dk, u.id + 2); }

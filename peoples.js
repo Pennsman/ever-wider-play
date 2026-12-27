@@ -109,17 +109,17 @@ function expand(G, r) {
   const own = landOf(G, r), seen = {}; let best, bv = -99;
   for (const c of own) for (const k of nbs(K(c.q, c.r))) {
     const d = at(G, k); if (!d || seen[k]) continue; seen[k] = 1;
-    if (d.own || d.t === 'water' || dist(d.q, d.r) > G.R || dist(d.q, d.r) < 3 || kd(k, r.seat) > 3 + G.age * 1.5 || d.site && d.site.l || taken(G, k)) continue;
+    if (d.own || d.t === 'water' || dist(d.q, d.r) > G.R || dist(d.q, d.r) < 3 || kd(k, r.seat) > 3 + G.age * 1.5 + difOf(G).room || d.site && d.site.l || taken(G, k)) continue;
     const v = lure(G, r, d) - (named(d.site) ? 2 : 0); if (v > bv) { bv = v; best = d; }
   }
   if (!best) return false;
-  settleBy(G, r, best); if (rnd(G) < .3) { best.b = rnd(G) < .5 ? r.fam : pick(G, CK); best.tier = 1; } return true;
+  settleBy(G, r, best); if (rnd(G) < difOf(G).home) { best.b = rnd(G) < .5 ? r.fam : pick(G, CK); best.tier = 1; } return true;
 }
 // A place far enough away to need settlers
 function homestead(G, r) {
-  const own = landOf(G, r), far = G.age === 3 ? 8 : 4 + G.age, me = mine(G); let best, bv = -99;
+  const own = landOf(G, r), far = (G.age === 3 ? 8 : 4 + G.age) + difOf(G).room, me = mine(G); let best, bv = -99;
   const o = shuffle(G, cellsOf(G).filter(c => !c.own && c.t !== 'water' && c.t !== 'mtn' && !c.site && dist(c.q, c.r) <= G.R && dist(c.q, c.r) > 3 && kd(K(c.q, c.r), r.seat) <= far + 3)).slice(0, 30);
-  for (const c of o) { const k = K(c.q, c.r), n = Math.min(...own.map(x => dist(x.q, x.r, c.q, c.r))); if (n < 2 || n > far || me.some(x => dist(x.q, x.r, c.q, c.r) < 2) || taken(G, k)) continue; const v = lure(G, r, c); if (v > bv) { bv = v; best = k; } }
+  for (const c of o) { const k = K(c.q, c.r), n = Math.min(...own.map(x => dist(x.q, x.r, c.q, c.r))); if (n < 2 || n > far || !difOf(G).crowd && me.some(x => dist(x.q, x.r, c.q, c.r) < 2) || taken(G, k)) continue; const v = lure(G, r, c); if (v > bv) { bv = v; best = k; } }
   return best;
 }
 function send(G, r, kind, to) {
@@ -136,16 +136,42 @@ function route2(G, u) { // breadth-first path to the unit's goal
 const wanderTo = (G, r) => { const near = rnd(G) < .5 ? mine(G).filter(c => c.b !== 'seat') : [], c = near.length ? pick(G, near) : null, o = cellsOf(G).filter(x => !x.own && x.t !== 'water' && dist(x.q, x.r) <= G.R && (c ? dist(x.q, x.r, c.q, c.r) < 3 : kd(K(x.q, x.r), r.seat) < 7)); return o.length ? K(pick(G, o).q, pick(G, o).r) : r.seat; };
 function warTarget(G, r, foe) { const S = UK(r.seat), o = landOf(G, foe).filter(c => !c.rseat); return o.length > 2 ? K(...(c => [c.q, c.r])(o.sort((a, b) => dist(a.q, a.r, ...S) - dist(b.q, b.r, ...S))[0])) : null; }
 
+// What a harder world has them do besides: build, stand guard, and come back for their own
+const fortBy = (G, r, k) => Math.max(0, ...[k, ...nbs(k)].map(n => at(G, n)).filter(x => x && x.own === r.id && x.b === 'w').map(x => x.tier));
+const guardBy = (G, r, k) => G.units.find(u => u.own === r.id && u.kind === 'guard' && kd(K(u.q, u.r), k) <= 1);
+function standOf(G, r, k) { // their strength on a space of theirs, and where it comes from
+  const c = at(G, k), base = r.str * (c.rseat ? (G.age ? 1.55 : 1) : .85), g = guardBy(G, r, k), fort = base * difOf(G).fort * fortBy(G, r, k); return { D: base + fort + (g ? g.str : 0), base, fort, g };
+}
+function workBy(G, r) { // one building raised or improved. Whoever sees trouble coming builds forts first
+  const own = landOf(G, r).filter(c => !c.rseat && c.t !== 'water'), wary = r.feud || r.mood < 0, bare = own.filter(c => !c.b), low1 = own.filter(c => c.b && c.b !== 'town' && c.tier < (G.age ? 3 : 2));
+  const forts = own.filter(c => c.b === 'w').length, open = c => nbs(K(c.q, c.r)).filter(n => at(G, n) && at(G, n).own !== r.id).length; let c, x; const name = () => { const n = AGES[G.age].b[c.b].toLowerCase().replace(/s$/, ''); return (/^[aeiou]/.test(n) ? 'an ' : 'a ') + n; };
+  if (bare.length && (!low1.length || rnd(G) < .5)) {
+    const fort = forts < own.length * (wary ? .3 : .15); c = fort ? bare.sort((p, q) => open(q) - open(p))[0] : pick(G, bare); c.b = fort ? 'w' : rnd(G) < .5 ? r.fam : pick(G, CK); c.tier = 1; delete c.ruin; x = `raised ${name()}`;
+  } else if (low1.length) { c = pick(G, low1); c.tier++; x = `strengthened ${name()}`; } else return;
+  r.str += [.08, .22, .5, 1.1][G.age] * (c.b === 'w' ? 1.5 : 1); r.works = (r.works || 0) + 1;
+  if (c.seen && r.met) { log(G, `The ${r.name} ${x}.`); if (c.b === 'w' && mine(G).some(m => dist(m.q, m.r, c.q, c.r) <= 3)) say(G, `The ${r.name} ${x} near you`, 'w'); }
+}
+function nearFoe(G, r) { // the space of theirs that one of your warbands is closest to
+  const own = landOf(G, r); let best, bd = 3; for (const p of G.parties) if (p.kind === 'war' || !G.age && r.mood < 0) for (const c of own) { const d = dist(p.q, p.r, c.q, c.r); if (d < bd) { bd = d; best = K(c.q, c.r); } } return best;
+}
+function raidBy(G, r, to) { // their raiders set out. They are seen a turn before they strike
+  let s = r.seat; if (difOf(G).near) { const T = to ? [at(G, to)] : mine(G).filter(c => c.b !== 'seat'), o = landOf(G, r).filter(c => !G.bands.some(b => K(b.q, b.r) === K(c.q, c.r))), d = c => Math.min(...T.map(t => dist(t.q, t.r, c.q, c.r))); if (T.length && o.length) { const c = o.map(c => [d(c), c]).sort((a, b) => a[0] - b[0])[0][1]; s = K(c.q, c.r); } }
+  const [q, z] = UK(s), b = { id: G.uid++, own: r.id, q, r: z, str: r.str * .68, name: `${r.name} raiders`, col: r.col }; if (difOf(G).near) b.wait = G.turn; if (to) b.to = to; G.bands.push(b);
+  if (difOf(G).near && r.met && at(G, s).seen) say(G, to ? `The ${r.name} are coming for the land you took` : `${r.name} raiders are gathering at the border`, 'w'); return b;
+}
+
 function folkTurn(G) {
-  const a = G.age;
+  const a = G.age, Z = difOf(G);
   for (const r of G.rivals) if (r.alive) {
-    const size = landOf(G, r).length, my = () => G.units.filter(u => u.own === r.id), cap = a ? 2 : 1;
-    r.grow = (r.grow || 0) + GROW[a] * difOf(G).grow * (r.fam === 'g' ? 1.3 : 1) * (.6 + rnd(G) * .8);
-    if (size >= FULL[a]) r.grow = 0;
+    const size = landOf(G, r).length, my = () => G.units.filter(u => u.own === r.id), cap = (a ? 2 : 1) + Z.crew;
+    r.grow = (r.grow || 0) + GROW[a] * Z.grow * (r.fam === 'g' ? 1.3 : 1) * (.6 + rnd(G) * .8);
+    if (size >= FULL[a] * Z.size) r.grow = 0;
     if (r.grow >= 1) { r.grow--; const to = my().length < cap && rnd(G) < .55 && homestead(G, r); if (to) send(G, r, 'settle', to); else expand(G, r); }
+    if (Z.work && G.turn > 2 && rnd(G) < Z.work) workBy(G, r);
+    if (Z.watch) { const g = my().find(u => u.kind === 'guard'), k = r.met && (r.mood < 0 || r.stung > G.turn - 6) && nearFoe(G, r); if (g) { if (k) { g.to = k; g.t = 0; } else if (g.t > 3) drop(G, g); } else if (k && rnd(G) < Z.watch) { const u = send(G, r, 'guard', k); if (u && at(G, K(u.q, u.r)).seen) say(G, `The ${r.name} have sent out ${UNITS.guard.n[a]}`, 'w'); } }
     // Quarrels between neighbours flare up and burn out
     if (r.feud && (G.turn > r.feud.t + 10 || !rival(G, r.feud.id).alive)) delete r.feud;
-    if (!r.feud && a && G.turn > 4 && rnd(G) < .03 + .012 * a + (r.fam === 'w' ? .03 : 0)) {
+    if (!r.feud && a && G.turn > 4 && rnd(G) < (.03 + .012 * a + (r.fam === 'w' ? .03 : 0)) * Z.feud) {
       const f = G.rivals.filter(x => x !== r && x.alive).sort((x, y) => kd(x.seat, r.seat) - kd(y.seat, r.seat))[0];
       if (f) { r.feud = { id: f.id, t: G.turn }; if (r.met && f.met) { say(G, `The ${r.name} are marching on the ${f.name}`, 'w'); log(G, `The ${r.name} went to war with the ${f.name}.`); if ((f.mood >= 2 || r.mood >= 2) && G.turn > (G.plea || -9) + 7) { G.plea = G.turn; const hurtOne = f.mood >= r.mood; G.queue.push({ type: 'plea', by: hurtOne ? f.id : r.id, vs: hurtOne ? r.id : f.id }); } } }
     }
@@ -180,7 +206,7 @@ function unitMove(G, u) {
   }
 }
 function strike(G, u, r, c, k) {
-  const f = rival(G, c.own), win = rnd(G) < winP(u.str, f.str * .7), told = r.met && f.met; drop(G, u);
+  const f = rival(G, c.own), win = rnd(G) < winP(u.str, f.str * .7 * (1 + difOf(G).fort * fortBy(G, f, k))), told = r.met && f.met; drop(G, u);
   if (win) { c.own = r.id; if (c.b && --c.tier <= 0) { c.b = null; c.tier = 0; c.ruin = 1; } f.str *= .96; r.str *= 1.02; } else r.str *= .95;
   if (told) news(G, k, win ? `The ${r.name} took land from the ${f.name}` : `The ${f.name} threw back the ${r.name}`, 'w');
   if (rnd(G) < .35) delete r.feud;
@@ -207,7 +233,7 @@ function unitDeal(G, u, what, p) {
   if (what === 'turn') { if (r.mood < 0 || G.res.goods < turnCost(G)) return false; G.res.goods -= turnCost(G); r.grow = -1; tally(G, 't', .5); say(G, `The ${r.name} settlers turned back, well paid`, 't'); drop(G, u); return true; }
   if (what === 'rob') {
     if (!p || p.mv <= 0) return false; p.mv = 0; const win = rnd(G) < winP(force(G, p, K(u.q, u.r), 'unit'), u.str); did(G, 'fight'); if (win) did(G, 'win'); mood(r, -3); remember(r, 'raid'); tally(G, 'w', 1.5);
-    if (win) { scar(G); const n = Math.round(UNITS[u.kind].loot * S * (skill(p).loot ? 2 : 1)); G.res.goods += n; if (u.kind === 'war') r.str *= .93; drop(G, u); say(G, `${p.name} took ${n} goods from the ${r.name}`, 'w'); log(G, `${p.name} robbed the ${r.name} on the road.`); } else { say(G, `The ${r.name} fought ${p.name} off`, 'w'); hurt(G, p, 1); }
+    if (win) { scar(G); const n = Math.round(UNITS[u.kind].loot * S * (skill(p).loot ? 2 : 1)); G.res.goods += n; if (u.kind === 'war' || u.kind === 'guard') r.str *= .93; drop(G, u); say(G, `${p.name} took ${n} goods from the ${r.name}`, 'w'); log(G, `${p.name} robbed the ${r.name} on the road.`); } else { say(G, `The ${r.name} fought ${p.name} off`, 'w'); hurt(G, p, 1); }
     return true;
   }
 }

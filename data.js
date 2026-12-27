@@ -292,6 +292,7 @@ const UNITS = {
   trade: { n: ['traders', 'caravan', 'merchants', 'merchant ships'], str: .45, loot: 10, x: 'Bound for your home with goods to sell. Every arrival pays you.' },
   scout: { n: ['wanderer', 'riders', 'envoys', 'explorers'], str: .3, loot: 3, x: 'Seeing what there is to see. They will pick up any find they reach before you.' },
   war: { n: ['fighters', 'warband', 'host', 'war fleet'], str: .7, loot: 7, x: 'On their way to someone else’s land. Not yours, today.' },
+  guard: { n: ['watch', 'guards', 'garrison', 'garrison'], str: .4, loot: 3, x: 'Sent out to stand on their own land for as long as your fighters are near it.' },
 };
 
 // Remains of someone lost beyond the frontier in an earlier age

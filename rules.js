@@ -424,7 +424,7 @@ function absorb(G, r, how) {
 }
 function defence(G, k) { // what an attacker faces on this space
   const c = at(G, k), b = G.bands.find(b => K(b.q, b.r) === k); if (b) return b.str;
-  const r = rival(G, c.own); return r ? r.str * (c.rseat ? (G.age ? 1.55 : 1) : .85) : 0;
+  const r = rival(G, c.own); return r ? standOf(G, r, k).D : 0;
 }
 function canAttack(G, p, k) { const c = at(G, k); if (!c || p.mv <= 0 || kd(K(p.q, p.r), k) !== 1 || p.hp <= 0) return false; return !!G.bands.find(b => K(b.q, b.r) === k) || typeof c.own === 'number' && (p.kind === 'war' || !G.age); }
 const scar = G => { if (has1(G, 'scars')) G.perm.might = (G.perm.might || 0) + [1, 1, 2, 3][G.age]; };
@@ -444,6 +444,7 @@ function attack(G, p, k) {
   if (was >= 0) G.rivals.forEach(o => { if (o !== r && o.met && o.alive) mood(o, -1); });
   if (!win) { hurt(G, p, 2); r.str *= .92; tally(G, 'w', 1); say(G, `${Cap(rivalName(G, r))} threw ${p.name} back`, 'w'); return false; }
   scar(G); if (rnd(G) > P + .15) hurt(G, p, 1);
+  { const g = guardBy(G, r, k), Z = difOf(G); if (g) G.units = G.units.filter(u => u !== g); r.stung = G.turn; if (G.age && !c.rseat && Z.back && rnd(G) < Z.back) r.want = { k, t: G.turn + 2 }; }
   if (!G.age) {
     r.raided++; const f = Math.round(7 + rnd(G) * 4), g = Math.round(8 + rnd(G) * 5); G.res.food += f; G.res.goods += g; r.str *= .8; tally(G, 'w', 3);
     say(G, `Raid: ${f} food, ${g} goods`, 'w'); log(G, `${p.name} raided ${rivalName(G, r)} and came back heavy.`);
@@ -551,8 +552,9 @@ function endTurn(G) {
     const border = cellsOf(G).some(c => c.own === r.id && nbs(K(c.q, c.r)).some(n => at(G, n) && at(G, n).own === 'p'));
     if (G.turn % 6 === 0 && !(has1(G, 'drum') && r.mood > 0)) { if (r.mood > 0 && !r.route) mood(r, -1); else if (r.mood < -1 && r.mood > -5) mood(r, 1); if (border && G.age > 1 && r.mood < 3 && !r.route) mood(r, -1); }
     turnOnYou(G, r);
-    if (r.met && r.mood <= -2 && G.bands.length < Z.cap + 1 && rnd(G) < (.1 + .02 * G.age) * Z.raid) G.bands.push({ id: G.uid++, own: r.id, q: UK(r.seat)[0], r: UK(r.seat)[1], str: r.str * .68, name: `${r.name} raiders`, col: r.col });
+    if (r.met && r.mood <= -2 && G.bands.length < Z.cap + 1 && rnd(G) < (.1 + .02 * G.age) * Z.raid) raidBy(G, r);
   }
+  for (const r of G.rivals) if (r.want && G.turn >= r.want.t) { const k = r.want.k; delete r.want; if (r.alive && r.mood < 0 && at(G, k).own === 'p') raidBy(G, r, k); } // back for what you took
   folkTurn(G);
   if (G.turn > Z.from && G.turn % Z.every === 0 && G.bands.length < Z.cap && !has1(G, 'wolf') && !(mod(G, 'calm') && G.turn % (Z.every * 2))) wild(G, Z.num);
   if (has1(G, 'house') && G.turn % 5 === 0) { G.free.build++; say(G, 'The hammering again: one new building is free', 'm'); }
@@ -603,8 +605,10 @@ function threatOf(G) { // the strongest raid that is out there now, or could be 
   return o.sort((a, b) => b.s - a.s)[0];
 }
 function bandMove(G, b) {
+  if (b.wait === G.turn) return;
   const k = K(b.q, b.r); let tgt, bd = 99;
   for (const c of mine(G)) { if (c.b === 'seat') continue; const d = dist(c.q, c.r, b.q, b.r); if (d < bd) { bd = d; tgt = c; } }
+  if (b.to) { const t = at(G, b.to); if (t && t.own === 'p' && t.b !== 'seat') tgt = t; else delete b.to; }
   if (!tgt) return;
   const nx = nbs(k).filter(n => at(G, n) && !G.bands.some(x => x !== b && K(x.q, x.r) === n) && !(at(G, n).b === 'seat' && at(G, n).own === 'p')).sort((x, y) => kd(x, K(tgt.q, tgt.r)) - kd(y, K(tgt.q, tgt.r)))[0]; if (!nx) return;
   const c = at(G, nx), p = G.parties.find(p => K(p.q, p.r) === nx), S = sc(G);
@@ -617,7 +621,9 @@ function bandMove(G, b) {
     if (broke && (b.hits = (b.hits || Z.hits) - 1) > 0) b.str *= .75; else G.bands = G.bands.filter(x => x !== b); // on harder levels a band that wins comes on again
     if (broke) {
       const cut = v => has1(G, 'wall') ? 0 : Math.min(v, Math.max(Math.round(6 * S), Math.round(v * Z.take))), lost = cut(G.res.goods), eat = Z.take && !has1(G, 'wall') ? Math.round(G.res.food * Z.take) : 0; G.res.goods -= lost; G.res.food -= eat;
-      if (c.b === 'town' || !c.b) { if (!c.b && G.age && typeof b.own === 'number') c.own = nbs(nx).some(n => at(G, n) && at(G, n).own === b.own) ? b.own : null; } else if (--c.tier <= 0) { c.b = null; c.tier = 0; c.pair = null; c.ruin = 1; }
+      if (typeof b.own === 'number' && Z.seize && c.b !== 'town' && nbs(nx).some(n => at(G, n) && at(G, n).own === b.own) && (b.to === nx || rnd(G) < Z.seize)) { // they mean to stay
+        c.own = b.own; if (c.b && c.tier > 1) c.tier--; delete c.who; log(G, `The ${rival(G, b.own).name} kept what they took.`); say(G, `The ${rival(G, b.own).name} hold it now`, 'w');
+      } else if (c.b === 'town' || !c.b) { if (!c.b && G.age && typeof b.own === 'number') c.own = nbs(nx).some(n => at(G, n) && at(G, n).own === b.own) ? b.own : null; } else if (--c.tier <= 0) { c.b = null; c.tier = 0; c.pair = null; c.ruin = 1; }
       say(G, `${b.name} struck${c.who ? ` ${c.who}'s land` : ''} and took ${lost || eat ? [lost && `${lost} goods`, eat && `${eat} food`].filter(Boolean).join(' and ') : 'nothing'}`, 'w'); log(G, `${b.name} came over the ridge. ${lost || eat ? `${[lost && `${lost} goods`, eat && `${eat} food`].filter(Boolean).join(' and ')} lost.` : 'They carried nothing away.'}`); G.alarm = nx; if (g && rnd(G) < .5) hurt(G, g, 1);
     } else { did(G, 'win'); tally(G, 'w', .5); say(G, W ? `${b.name} broke on ${low(W.n)}` : g ? `${g.name} helped drive off ${b.name.toLowerCase()}` : `${b.name} were driven off`, 'w'); }
     return;
