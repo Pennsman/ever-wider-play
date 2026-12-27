@@ -253,7 +253,7 @@ function inspector() {
     if ($('ex')) $('ex').onclick = out ? homeward : explore; if ($('hold')) $('hold').onclick = () => { p.mv = 0; next(); }; if ($('talk')) $('talk').onclick = () => { sel = G.cells[foe.seat].seen ? foe.seat : nbs(K(p.q, p.r)).find(k => G.cells[k] && G.cells[k].own === foe.id); lens = []; refresh(); };
   } else {
     const c = G.cells[sel], r = typeof c.own === 'number' ? rival(G, c.own) : null;
-    el.innerHTML = `<button class="x" aria-label="Close">×</button><canvas id="vg"></canvas><div class="in">${r ? rivalPanel(c, r) : cellPanel(c)}</div>`;
+    el.innerHTML = `<button class="x" aria-label="Close">×</button><canvas id="vg" hidden></canvas><div class="in">${r ? rivalPanel(c, r) : cellPanel(c)}</div>`;
     drawLens(c); r ? wireRival(c, r) : wireCell(c);
   }
   el.querySelector('.x').onclick = () => { sel = null; pickParty(null); refresh(); }; el.scrollTop = keep;
@@ -262,10 +262,10 @@ function inspector() {
 function drawLens(c) {
   const v = $('vg'), can = G.age > 0 && G.hist.length && kidsOf(...UK(sel)).some(k => G.hist[G.age - 1].cells[k] && G.hist[G.age - 1].cells[k].seen);
   let M = G, key = sel; const dig = [...lens]; let lv = 0; while (dig.length) { key = dig.shift(); lv++; } if (lv) M = G.hist[G.age - lv];
-  v.style.height = lv ? '208px' : ''; const view = lv ? vignette(v, M, [key, ...nbs(key)], .86, { nosite: 1 }) : vignette(v, G, [sel, ...nbs(sel)], 1.2); gild(v);
-  const more = M.age > 0 && (lv ? true : can), t = $('lensT'); if (t) t.innerHTML = lv ? `<b>Looking down into the ${AGES[M.age].name}.</b> These seven spaces are one space of the ${AGES[M.age + 1].name}.${more ? ' Choose one to go deeper.' : ' This is where it started.'}` : can ? '<b>Look within.</b> See the spaces this one was made from.' : '';
+  v.hidden = !lv; const view = lv && vignette(v, M, [key, ...nbs(key)], .86, { nosite: 1 }); if (lv) gild(v); // a picture only when asked for: the map already shows the space
+  const more = M.age > 0 && (lv ? true : can), t = $('lensT'); if (t) t.innerHTML = lv ? `<b>Looking down into the ${AGES[M.age].name}.</b> These seven spaces are one space of the ${AGES[M.age + 1].name}.${more ? ' Choose one in the picture to go deeper.' : ' This is where it started.'} <b>Put the picture away.</b>` : can ? '<b>Look within.</b> See the spaces this one was made from.' : '';
   v.className = more ? 'dive' : ''; const go = e => { if (!more) { lens = []; return drawLens(c); } let k = key; if (lv && e) { const b = v.getBoundingClientRect(), wx = (e.clientX - b.left - view.w / 2) / view.z + view.x, wy = (e.clientY - b.top - view.h / 2) / view.z + view.y; k = pixHex(wx, wy); if (!M.cells[k] || !M.cells[k].seen) k = key; } lens.push(kidsOf(...UK(k))[0]); drawLens(c); };
-  v.onclick = go; if (t) { t.hidden = !t.innerHTML; t.onclick = () => go(); }
+  v.onclick = go; if (t) { t.hidden = !t.innerHTML; t.onclick = () => { if (!lv) return go(); lens = []; drawLens(c); }; }
 }
 const cellTitle = c => { if (c.b === 'seat') return `${A().stages[G.stage][0]} of ${G.clan}`; if (c.name && c.b === 'town') return `${c.name} quarter`; if (c.b) { const n = c.pair ? PAIR[c.pair][0] : c.b === 'town' ? A().b.town : A().b[c.b]; return c.who ? `${c.who}'s ${n.replace(/^The /, '')}` : n; } return c.mark ? c.mark.n : TERR[c.t].name; };
 function flowerNote(c) {
