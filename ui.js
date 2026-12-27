@@ -181,9 +181,10 @@ function spent(p) { if (!canGo(G, p) && !canStrike(G, p)) setTimeout(() => { if 
 function pickParty(p) { who = p; D = p && p.mv > 0 ? reach(G, p) : null; }
 function look(k, z) { const [x, y] = pxk(k); cam.x = x; cam.y = y; if (z) cam.z = z; clampCam(); }
 function animate(p, path) { if (path && path.length > 1 && G.parties.includes(p)) SFX.play(G.cells[path[path.length - 1]].t === 'water' ? 'sail' : 'step', { n: path.length - 1, gap: Math.min(150, 520 / path.length) / 1000 }); if (path && path.length > 1 && !still) anim = anim.filter(a => a.id !== p.id).concat({ id: p.id, p: path, t0: performance.now(), ms: Math.min(150, 520 / path.length) }); }
-function walk(p, k) { const path = movePartyTo(G, p, k); animate(p, path); sel = null; after(); if (G.parties.includes(p)) pickParty(p); spent(p); refresh(); }
-function explore() { if (!who || !canGo(G, who)) return; const p = who; const path = exploreMove(G, p); if (!path) return toast('Nothing left to explore on this side of the frontier', 't'); animate(p, path); after(); pickParty(G.parties.includes(p) ? p : null); spent(p); refresh(); }
-function homeward() { const p = who, path = goHome(G, p); if (!path) return toast('No way closer to home this turn', 'g'); animate(p, path); after(); pickParty(G.parties.includes(p) ? p : null); refresh(); }
+const halted = path => { if (path && path.stop) toast(path.stop === 'water' ? 'Open water ahead. They stopped at the shore.' : 'The way ahead is held. They stopped short.', 't'); };
+function walk(p, k) { const path = movePartyTo(G, p, k); animate(p, path); halted(path); sel = null; after(); if (G.parties.includes(p)) pickParty(p); spent(p); refresh(); }
+function explore() { if (!who || !canGo(G, who)) return; const p = who; const path = exploreMove(G, p); if (!path) return toast('Nothing left to explore on this side of the frontier', 't'); animate(p, path); halted(path); after(); pickParty(G.parties.includes(p) ? p : null); spent(p); refresh(); }
+function homeward() { const p = who, path = goHome(G, p); if (!path) return toast('No way closer to home this turn', 'g'); animate(p, path); halted(path); after(); pickParty(G.parties.includes(p) ? p : null); refresh(); }
 function next(quiet) { const l = G.parties.filter(p => canGo(G, p)), i = l.indexOf(who), p = l[(i + 1) % l.length]; if (p && p !== who) { pickParty(p); sel = null; const [x, y] = scr(...PX(p.q, p.r)); if (x < 80 || y < 100 || x > W - 80 || y > H - 150) look(K(p.q, p.r)); } else if (!p) { pickParty(null); } refresh(); }
 function toggleLong() { if (G.age > 2) return; long = !long; arms = false; SFX.play('longview', { on: long }); refresh(); }
 function toggleArms() { arms = !arms; long = false; SFX.play('military', { on: arms }); refresh(); }

@@ -74,7 +74,7 @@ function wander(st, E) {
     mc.restore(); c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.drawImage(mistC, 0, 0, W, H); c.restore();
   }
   function people(t, pts) {
-    const it = [], z = 1.45, s = TALL[0], tt = E.still ? 0 : t, p = pts[pts.length - 1];
+    const it = [], z = 1.45, s = 12.5, tt = E.still ? 0 : t, p = pts[pts.length - 1];
     if (go && !night()) { const a = pts[pts.length - 2], len = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1; folk.forEach((o, i) => { const u = Math.max(0, go.u * (1 + .5 * folk.length * 12 / len) - i * 12.5 / len); const v = Math.min(1, u), [x, y] = curve(a, p, v), [x2] = curve(a, p, Math.min(1, v + .02)); it.push([o, x, y + (i % 2 ? 4 : -2), u > 0 && u < 1 ? 'walk' : 'idle', x2 >= x ? 1 : -1, tt / 620 + i * .37]); }); }
     else { folk.forEach((o, i) => { const g = (i + .5) / folk.length * TAU + .5, r = 23; it.push([o, p[0] + Math.cos(g) * r, p[1] + Math.sin(g) * r * .52 + 3, i % 3 === 1 ? 'sit' : i % 3 ? 'talk' : 'idle', Math.cos(g) > 0 ? -1 : 1, tt / 2600 + i * .3]); }); }
     const fire = (!go || night()) && [p[0], p[1] + 3];

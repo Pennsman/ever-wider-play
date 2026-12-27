@@ -46,10 +46,10 @@ function mound(c, x, y, w, h, col, green) {
   c.fillStyle = 'rgba(0,0,0,.13)'; c.beginPath(); c.moveTo(x + w * .05, y - h * .98); c.bezierCurveTo(x + w * .55, y - h * .95, x + w * .8, y - h * .5, x + w, y); c.lineTo(x + w * .2, y); c.bezierCurveTo(x + w * .45, y - h * .4, x + w * .3, y - h * .8, x + w * .05, y - h * .98); c.fill();
 }
 function house(c, x, y, w, h, roof, wall) { cot(c, x, y, w, h, roof, wall); } // see folk.js
-function hut(c, x, y, s, P) {
+function hut(c, x, y, s, P, kind) { // kind: 1 round and thatched, 2 a hide tent; or whichever the place suggests
   if (LIVE) { LIVE.solid(x, y, s * .85, s * .75); LIVE.door(x, y); }
   const v = spin(x, y), w = P.wall, r = v > .8 ? shade(P.roof, .12) : v < .2 ? shade(P.roof, -.1) : P.roof; fall(c, x - s * .34, y - s * .04, x + s * .34, y + s * .06, s * .8);
-  if (v > .3 && v < .62) { // a hide tent, poles crossed at the top
+  if (kind ? kind > 1 : v > .3 && v < .62) { // a hide tent, poles crossed at the top
     const T = y - s * .92, hide = v > .46 ? '#d9b98a' : '#c99a68'; line(c, '#6b4a2f', s * .05, x - s * .12, T - s * .13, x + s * .04, T + s * .1); line(c, '#6b4a2f', s * .05, x + s * .13, T - s * .12, x - s * .03, T + s * .1);
     poly(c, sunny(hide), x - s * .43, y, x - s * .02, T, x + s * .05, T, x + s * .12, y + s * .08, x - s * .2, y + s * .07); poly(c, dusky(hide), x + s * .12, y + s * .08, x + s * .03, T, x + s * .06, T, x + s * .44, y - s * .02);
     line(c, '#a8412c', s * .06, x - s * .29, y - s * .3, x - s * .19, y - s * .37, x - s * .1, y - s * .28, x, y - s * .35, x + s * .07, y - s * .26); poly(c, '#3b2a24', x - s * .1, y + s * .07, x - s * .01, y - s * .34, x + s * .1, y + s * .08); return;

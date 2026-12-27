@@ -340,13 +340,14 @@ function reach(G, p) {
   while (open.length) {
     open.sort((a, b) => D[b].c - D[a].c); const k = open.pop();
     for (const n of nbs(k)) {
-      if (!enterable(G, n)) continue;
-      let sC = stepCost(G, k, n); if (sC > 50) continue;
+      const c0 = at(G, n), dark = c0 && !c0.seen; // unexplored: always 1, and nothing about it is given away
+      if (!dark && !enterable(G, n)) continue;
+      const sC = dark ? 1 : stepCost(G, k, n); if (sC > 50) continue;
       let c = D[k].c + sC; if (c > p.mv + .01) { if (k === s && p.mv >= maxMv(G, p)) c = p.mv; else continue; }
       if (!D[n] || c < D[n].c - .001) { D[n] = { c, prev: k }; if (!open.includes(n)) open.push(n); }
     }
   }
-  for (const k in D) if (k !== s && (G.parties.some(o => o !== p && K(o.q, o.r) === k) || unitAt(G, k))) D[k].busy = 1;
+  for (const k in D) if (k !== s && (G.parties.some(o => o !== p && K(o.q, o.r) === k) || at(G, k).seen && unitAt(G, k))) D[k].busy = 1;
   return D;
 }
 const canGo = (G, p) => { if (p.mv <= 0) return false; const D = reach(G, p); return Object.keys(D).some(k => D[k].prev && !D[k].busy); }; // enough movement left to end up somewhere else
@@ -354,13 +355,17 @@ const canStrike = (G, p) => p.mv > 0 && nbs(K(p.q, p.r)).some(k => canAttack(G, 
 function pathTo(D, k) { const o = []; while (k && D[k]) { o.unshift(k); k = D[k].prev; } return o; }
 function movePartyTo(G, p, k) {
   const D = reach(G, p); if (!D[k] || D[k].busy || !D[k].prev) return null;
-  const path = pathTo(D, k), done = [path[0]]; let found = 0;
+  const path = pathTo(D, k), done = [path[0]], dark = new Set(path.filter(n => !at(G, n).seen)), full = n => G.parties.some(o => o !== p && K(o.q, o.r) === n) || unitAt(G, n); let found = 0;
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1], b = path[i], c = at(G, b);
+    if (dark.has(b) && (!enterable(G, b) || stepCost(G, a, b) > 50 || i === path.length - 1 && full(b))) { // it turns out nobody can go there: stop short, on the last space with room
+      done.stop = c.t === 'water' && stepCost(G, a, b) > 50 ? 'water' : 'held'; if (!c.seen) found += reveal(G, c.q, c.r, 0);
+      while (done.length > 1 && full(done[done.length - 1])) done.pop(); const e = done[done.length - 1]; [p.q, p.r] = UK(e); p.at = D[e].c; break;
+    }
     G.trail[EK(a, b)] = (G.trail[EK(a, b)] || 0) + 1; p.steps++;
     [p.q, p.r] = UK(b); done.push(b); p.mv = Math.max(0, p.mv0 !== undefined ? p.mv : p.mv); p.at = D[b].c;
     found += reveal(G, p.q, p.r, sightOf(G, p));
-    if (c.site && !G.parties.some(o => o !== p && K(o.q, o.r) === b)) { useSite(G, p, c); break; }
+    if (c.site && !full(b)) { useSite(G, p, c); break; }
   }
   p.mv = Math.max(0, p.mv - p.at); if (p.mv < .5) p.mv = 0; delete p.at;
   if (found) tally(G, 't', found * .01);
@@ -381,13 +386,13 @@ function useSite(G, p, c) {
   log(G, `${p.name} found ${c.mark.n.replace(/^The /, 'the ')}.`);
 }
 function exploreMove(G, p) { // walk toward the nearest unknown or unclaimed find
-  const D = reach(G, p), near = nearLand(G), F = k => isFar(G, k, near); let best, bv = -1e9;
+  const D = reach(G, p), near = nearLand(G), F = k => isFar(G, k, near); let best, bv = -1e9, goals;
   for (const k in D) {
     if (D[k].busy || !D[k].prev || F(k)) continue; // nobody is sent past the frontier without being told to go
     const c = at(G, k); let v = 0;
     if (c.site && c.seen) v += 9;
     for (const n of nbs(k)) { const d = at(G, n); if (d && !d.seen && dist(d.q, d.r) <= G.R) v += 1.2; }
-    if (!v) { let m = 99; for (const e of cellsOf(G)) if ((!e.seen && nbs(K(e.q, e.r)).some(n => at(G, n) && at(G, n).seen)) || (e.site && e.seen)) { if (e.t === 'water' && !G.age && !mod(G, 'boats') || dist(e.q, e.r) > G.R) continue; m = Math.min(m, dist(c.q, c.r, e.q, e.r)); } if (m === 99) continue; v = -m; }
+    if (!v) { let m = 99; goals = goals || cellsOf(G).filter(e => dist(e.q, e.r) <= G.R && !(e.t === 'water' && !G.age && !mod(G, 'boats')) && (e.seen ? e.site : nbs(K(e.q, e.r)).some(n => at(G, n) && at(G, n).seen))); for (const e of goals) m = Math.min(m, dist(c.q, c.r, e.q, e.r)); if (m === 99) continue; v = -m; }
     v += rnd(G) * .5; if (v > bv) { bv = v; best = k; }
   }
   return best ? movePartyTo(G, p, best) : null;

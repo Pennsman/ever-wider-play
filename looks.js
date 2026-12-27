@@ -151,7 +151,7 @@ function paint(c, M, keys, o = {}) {
   // Trees keep off the roads, and off any path worn deep enough to be one
   const tracks = new Set(); for (const [e, n] of [...Object.keys(M.road || {}).map(e => [e, 9]), ...Object.entries(M.trail || {})]) if (n >= 3) seg(e, (x1, y1, mx, my, x2, y2, w) => { if (!w) for (let i = 0; i <= 14; i++) { const t = i / 14, m = 1 - t; tracks.add(Math.round((m * m * x1 + 2 * m * t * mx + t * t * x2) / 6) + '_' + Math.round((m * m * y1 + 2 * m * t * my + t * t * y2) / 6)); } }); const onTrack = (x, y) => { const i = Math.round(x / 6), j = Math.round(y / 6); for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) if (tracks.has(i + u + '_' + (j + v))) return true; return false; };
   // Nature. Woods, ranges and hills run on across the seams between their spaces
-  const d = [1.2, .95, .8, .62][a], kinds = KINDS[a], few = z === 'ink' ? .72 : 1, big = z === 'ink' ? 1.18 : 1, wild = k => !C[k].b;
+  const d = [1.45, .95, .8, .62][a], kinds = KINDS[a], few = z === 'ink' ? .72 : 1, big = z === 'ink' ? 1.18 : 1, wild = k => !C[k].b;
   const plant = (X, Y, s, kind, v) => { if (onTrack(X, Y)) return; if (LIVE) { LIVE.solid(X, Y, s * .6, s * .7); LIVE.solid(X, Y, s * .25, s); } if (dio) { v = Math.max(-1, Math.min(1, v * .7 + sweep(X, Y) * .8)); put(-1e5, () => treeShade(c, X, Y, s)); } put(Y, () => K9.tree(c, X, Y, s * big, P, kind, v, a, dio)); }, hump = (X, Y, w, h, v) => { if (LIVE && z !== 'pap') { LIVE.solid(X, Y, w * 1.7, h * .5); LIVE.solid(X, Y, w, h * .95); } if (dio) { w *= 1.18; h *= 1.22; put(-1e5, () => hillShade(c, X, Y, w, h)); } put(Y, () => K9.mound(c, X, Y, w, h, P, v, a)); }, rise = (X, Y, w, h, sn) => { if (LIVE) for (const t of [.25, .5, .75, .95]) LIVE.solid(X, Y, w * 1.15 * (1.1 - t), h * t); if (dio) { w *= 1.2; h *= 1.22; } if (dio) put(-1e5, () => peakShade(c, X, Y, w, h)); put(Y, () => K9.peak(c, X, Y, w, h, P, sn, a)); };
   for (const [k, e] of list) {
     if (!by(k, 60)) continue; const [x, y] = pxk(k), R = seeded(k), t = e.t, busy = !!(e.b || e.wip || e.mark || e.site), g = mate[k], N = nbs(k), open = i => !(g && g.set.has(N[i])); // open: no neighbour of our own kind on that side
@@ -193,7 +193,7 @@ function paint(c, M, keys, o = {}) {
     put(y + 9, () => {
       if (e.ruin && !e.b && !e.wip) { line(q, '#3b2f2b', 3, x - 8, y + 8, x - 8, y - 4); line(q, '#3b2f2b', 3, x + 4, y + 9, x + 5, y - 1); line(q, '#3b2f2b', 2.4, x - 9, y - 1, x + 9, y + 5); }
       if (e.b) building(q, x, y, a, { ...e, whole: 0, chief: mate[k].chief === k, tier: e.b === 'seat' ? 1 + (M.stage || 0) : e.tier, col: rv && rv.col }, P, R);
-      if (e.wip) { level(y + 13); scaffold(q, x, y, e, P, a); }
+      if (e.wip) { level(y + 13); if (a) scaffold(q, x, y, e, P, a); else { q.save(); q.translate(x, y); q.scale(1.35, 1.35); scaffold(q, 0, 0, e, P, a); q.restore(); } }
       if (e.mark) level(e.b ? y - 8 : y + 9); if (e.mark) e.b ? landmark2(q, x, y, e, P) : landmark(q, x, y, e.mark.i, P, e.mark.lv);
     });
   }
