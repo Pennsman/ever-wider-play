@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="build" content="c4ab487">
+<title>Ever Wider</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l12 7v14l-12 7-12-7V9z' fill='%23486b3c'/%3E%3Cpath d='M16 8c4 5 6 7 6 11a6 6 0 0 1-12 0c0-4 4-6 6-11z' fill='%23f2a33a'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Eczar:wght@500;700&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./style.css?v=c4ab487">
+</head>
+<body>
+<canvas id="map" tabindex="0" aria-label="Game map. Drag to move, scroll to zoom, click a person or a space."></canvas>
+
+<div id="hud" hidden>
+  <header id="top">
+    <button id="agebox" aria-label="Show goals"><b id="agename"></b><span id="agesub"></span></button>
+    <div id="res"></div>
+    <button id="menuB" class="sq" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+  </header>
+  <section id="goals" aria-label="Goals"></section>
+  <section id="ins" aria-label="Selected" hidden></section>
+  <div id="toasts" role="status"></div>
+  <footer id="bar">
+    <div id="crew"></div>
+    <div id="acts"></div>
+    <button id="end"><span id="endT">End season</span><small id="endS"></small></button>
+  </footer>
+</div>
+
+<div id="veil" hidden><article id="card" role="dialog" aria-modal="true" tabindex="-1"></article></div>
+<div id="cine" hidden><p id="cap"></p><button id="skip">Skip</button></div>
+
+<div id="walk" hidden><header id="leg"></header><div id="song" aria-live="polite"></div><section id="walkP" tabindex="-1" aria-label="Your story"></section></div>
+
+<main id="start">
+  <h1>Ever Wider</h1>
+  <p id="tag">One family, walking. Then one fire. Every age, the world zooms out, and what you did in the last one is still down there.</p>
+  <div id="startBox"></div>
+</main>
+<script src="./data.js?v=c4ab487"></script>
+<script src="./stories.js?v=c4ab487"></script>
+<script src="./tale.js?v=c4ab487"></script>
+<script src="./rules.js?v=c4ab487"></script>
+<script src="./peoples.js?v=c4ab487"></script>
+<script src="./art.js?v=c4ab487"></script>
+<script src="./blend.js?v=c4ab487"></script>
+<script src="./looks.js?v=c4ab487"></script>
+<script src="./life.js?v=c4ab487"></script>
+<script src="./nomad.js?v=c4ab487"></script>
+<script src="./ui.js?v=c4ab487"></script>
+</body>
+</html>
