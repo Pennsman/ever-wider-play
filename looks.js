@@ -128,10 +128,11 @@ const bend = (A, B, e) => { const [x1, y1] = pxk(A), [x2, y2] = pxk(B), R = seed
 function paint(c, M, keys, o = {}) {
   const a = M.age, z = LOOK, dio = z === 'dio', K9 = LK(), P = M.res && isWinter(M) ? coldPal(a) : palOf(a), C = M.cells, list = keys.map(k => [k, C[k]]).filter(e => e[1] && (e[1].seen || o.all)).sort((p, q) => p[1].r - q[1].r || p[1].q - q[1].q), ks = list.map(e => e[0]), has = new Set(ks);
   const box = o.box, by = (k, m) => { if (!box) return true; const [x, y] = pxk(k); return x > box[0] - m && x < box[2] + m && y > box[1] - m && y < box[3] + m + 30; }; // box: only what stands in or near it, for depth.js
-  const L = box ? 0 : layout(ks, C, o.all), q = K9.pen(c, a, P), items = [], put = (y, f) => items.push([y, items.length, f]); c.lineJoin = 'round';
+  const some = o.near && ks.some(k => !o.near(k)), L = box ? 0 : layout(ks, C, o.all), q = K9.pen(c, a, P), items = [], put = (y, f) => items.push([y, items.length, f]); c.lineJoin = 'round';
   const wet = new Set(ks.filter(k => C[k].t === 'water')), wide = new Set(wet); for (const k of wet) for (const n of nbs(k)) if (!has.has(n)) wide.add(n);
   const same = (p, r) => Math.abs(p[0] - r[0]) + Math.abs(p[1] - r[1]) < 1;
-  if (!box) K9.ground(c, L, P, a, { wet, wide, land: new Set(ks.filter(k => C[k].t !== 'water')), all: has }, o);
+  const only = s => some ? new Set([...s].filter(o.near)) : s; // repainting a corner of the map only needs the ground around it
+  if (!box) K9.ground(c, L, P, a, { wet: only(wet), wide: only(wide), land: only(new Set(ks.filter(k => C[k].t !== 'water'))), all: has }, o);
   // Corner marks: enough to count spaces by, without drawing the grid back in
   if (!box) { const done = {}; c.beginPath(); for (const k of ks) for (let i = 0; i < 6; i++) { const p = crn(k, i), id = vid(p); if (done[id]) continue; done[id] = 1; const u = CORN[i]; for (const g of [0, TAU / 3, -TAU / 3]) { const X = u[0] * Math.cos(g) - u[1] * Math.sin(g), Y = u[0] * Math.sin(g) + u[1] * Math.cos(g); c.moveTo(p[0], p[1]); c.lineTo(p[0] + X * 5, p[1] + Y * 5); } } c.strokeStyle = z === 'pap' ? 'rgba(255,255,255,.2)' : z === 'ink' ? alpha(a === 1 ? '#fff0d2' : P.pen, .3) : 'rgba(20,30,20,.24)'; c.lineWidth = 1.2; c.stroke(); }
   // Joined works, on the ground

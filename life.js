@@ -16,12 +16,13 @@ const covered = (L, x, y, s) => { let n = 0; for (const u of [-.14, .14]) for (c
 const RUNGS = [1, .82, .66, .5, .34, .2, .08], sunk = (L, x, y, s) => { let n = 0; for (const u of [-.13, .13]) { let i = 0; while (i < 7 && !L.hid(x + u * s, y - RUNGS[i] * s, y)) i++; n += i === 7 ? 0 : i ? RUNGS[i - 1] * .97 : 1; } return n / 2; };
 
 // ---- Small figures, drawn once per pose and kept ----
-const TALL = [16, 11, 10, 9], SPR = new Map(), SQ = innerWidth < 700 ? 3.2 : 4, WEAVE = [['#c9743a', '#8a5a34', '#c7a566', '#6f7f4a', '#a8473a'], ['#efe2c4', '#c2503a', '#3f8f9a', '#e0a63a', '#8a5a7a'], ['#8a3f4a', '#3f6a9a', '#d0a540', '#5a7a52', '#a8764a'], ['#c23b4a', '#2f5f8a', '#ead7a4', '#3f7a5a', '#6b5a8a']];
+const TALL = [16, 11, 10, 9], SPR = new Map(), SQ = innerWidth < 700 ? 3.2 : 4, KEEP = innerWidth < 700 ? 1300 : 3200, WEAVE = [['#c9743a', '#8a5a34', '#c7a566', '#6f7f4a', '#a8473a'], ['#efe2c4', '#c2503a', '#3f8f9a', '#e0a63a', '#8a5a7a'], ['#8a3f4a', '#3f6a9a', '#d0a540', '#5a7a52', '#a8764a'], ['#c23b4a', '#2f5f8a', '#ead7a4', '#3f7a5a', '#6b5a8a']];
 const HAIR = ['#3a2620', '#6e4528', '#1f1a1c', '#b8622e', '#d8d2c8'];
+let SPRN = 0; // goes up when old figures are thrown out, so the ones still in use move to the safe end of the list
 function sprite(id, w, up, dn, draw) { // w: half width, up: above the feet, dn: below
-  id = LOOK + id; let s = SPR.get(id); if (s) return s; if (SPR.size > 3200) SPR.clear();
+  id = LOOK + id; let s = SPR.get(id); if (s) { if (s.n !== SPRN) { s.n = SPRN; SPR.delete(id); SPR.set(id, s); } return s; } if (SPR.size > KEEP) { let i = KEEP >> 3; for (const k of SPR.keys()) { if (!i--) break; SPR.delete(k); } SPRN++; }
   const cv = document.createElement('canvas'); cv.width = Math.ceil(w * 2 * SQ); cv.height = Math.ceil((up + dn) * SQ); const c = cv.getContext('2d'); c.scale(SQ, SQ); c.translate(w, up); c.lineJoin = c.lineCap = 'round'; draw(c);
-  s = { cv, w, up, W: w * 2, H: up + dn }; SPR.set(id, s); return s;
+  s = { cv, w, up, W: w * 2, H: up + dn, n: SPRN }; SPR.set(id, s); return s;
 }
 const stamp = (c, s, x, y, cut = 0) => { if (!cut) return c.drawImage(s.cv, x - s.w, y - s.up, s.W, s.H); const h = s.up - cut; if (h > 0) c.drawImage(s.cv, 0, 0, s.cv.width, h * SQ, x - s.w, y - s.up, s.W, h); };
 // How the look in use paints one body part: ochre strokes, black figures, inked colour, cut paper

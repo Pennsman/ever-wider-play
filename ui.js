@@ -44,18 +44,32 @@ const why = (p, k, how) => edges(G, p, k, how).map(([v, x]) => `+${pc100(v)} ${x
 const permText = v => Object.keys(v).map(k => k[0] === '#' ? `everyone fights ${pc100(v[k])} stronger ${onGround([k.slice(1)])}` : ({ route: `routes pay ${v[k]} more`, might: `+${v[k]} might`, claim: `settling ${-v[k]}% cheaper`, build: `building ${-v[k]}% cheaper`, mv: `+${v[k]} movement`, sight: `everyone sees ${v[k]} further` })[k] || `${A().b[k[0]].toLowerCase()} yields +${v[k]}`).join(', ') + ', for good';
 
 // ---- Camera and drawing ----
-let W = 0, H = 0, dpr = 1;
-function size() { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; }
+let W = 0, H = 0, dpr = 1, fine = 2;
+// A phone runs hot if every frame it can show is drawn. So: 60 a second at most while something is going on, 30 while the country just lives its life.
+let last = 0, tick = 0, awake = 0, gaps = [], ticks = [], camWas = '', camAt = -1e9; const wake = () => { awake = performance.now(); };
+for (const e of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown']) addEventListener(e, wake, { passive: true, capture: true });
+const lively = () => $('veil').hidden && (ptr.size || anim.length || pulse && performance.now() < pulse.t + 1500 || performance.now() - awake < 1200 || FX.busy()) || cine;
+function due(t) {
+  const raw = t - tick; tick = t; const gap = lively() ? 1000 / 60 : 1000 / 30, d = t - last; if (raw > 0 && raw < 200) { ticks.push(raw); if (ticks.length > 90) ticks.shift(); } if (d < gap - 3) return false;
+  if (gap < 20 && d < 200) { gaps.push(d); if (gaps.length >= 90) { const mean = gaps.reduce((a, b) => a + b) / gaps.length, best = [...ticks].sort((a, b) => a - b)[ticks.length >> 3]; gaps = []; if (mean > Math.max(25, best * 1.6) && fine > 1.3) { fine -= .35; size(); } } } else gaps = []; // still slow at 60: a slightly softer picture is better than a jerky one
+  last = d > gap * 2 ? t : last + gap; return true;
+}
+function size() { dpr = Math.min(fine, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; }
 addEventListener('resize', () => { size(); if (G) panels(); });
 const scr = (x, y) => [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2], wld = (x, y) => [(x - W / 2) / cam.z + cam.x, (y - H / 2) / cam.z + cam.y];
 const homeZ = () => Math.max(.86, Math.min(1.5, Math.min(W, 1150) / 760));
 function clampCam() { const b = Math.max(S * 1.75 * G.R, map ? Math.max(map.W, map.H) / 2 : 0); cam.z = Math.max(.32, Math.min(2.6, cam.z)); cam.x = Math.max(-b, Math.min(b, cam.x)); cam.y = Math.max(-b * .9, Math.min(b * .9, cam.y)); }
-let known = null;
-const rebake = () => { map = bake(G, W < 700 ? 1.5 : 2, true, map, true); map.fx = null; { const now = new Set(Object.keys(G.cells).filter(k => G.cells[k].seen)); if (known && known.c === G.cells) FX.parted([...now].filter(k => !known.s.has(k)), G.age); known = { c: G.cells, s: now }; } map.folk = peopleOf(G, map.live); dirty = false; const near = nearLand(G); const kn = k => disc(k, 2).some(n => G.cells[n] && G.cells[n].seen); map.front = frontier(G).filter(([k]) => kn(k)); map.names = []; for (const [k, i] of map.front) { const n = nbs(k)[i], o = nbs(n)[i]; if (map.names.length < 5 && !map.names.some(m => kd(m, o) < 9) && !(G.cells[o] && G.cells[o].seen)) map.names.push(o); } { const p = new Path2D(), on = {}; for (const k in G.cells) if (G.cells[k].seen) on[parentOf(k)] = 1; for (const k in G.cells) if (on[parentOf(k)] && G.cells[k].seen) regionEdges(p, k, 1); map.fl = p; } map.far = new Set(Object.keys(G.cells).filter(k => isFar(G, k, near))); };
+let known = null, MEMO = new Map(); const memo = (id, f) => { let v = MEMO.get(id); if (v === undefined) MEMO.set(id, v = f()); return v; }; // answers that hold until something in the game changes
+const inView = (x, y, m = S * 1.2) => Math.abs(x - cam.x) < W / cam.z / 2 + m && Math.abs(y - cam.y) < H / cam.z / 2 + m, onShow = () => Object.keys(G.cells).filter(k => inView(...pxk(k)));
+const forget = m => { if (!m) return; m.cv.width = m.cv.height = 0; DEPTH.drop(m); }; // phones are slow to give back the memory of a big picture unless told
+// Regions of seven, always faintly there. Part of the painting, so they cost nothing to show
+const seams = (c, near) => { const p = new Path2D(); for (const k in G.cells) if (G.cells[k].seen && near(k)) regionEdges(p, k, 1); c.lineCap = 'round'; c.strokeStyle = 'rgba(10,18,22,.13)'; c.lineWidth = 3.6; c.stroke(p); c.strokeStyle = 'rgba(255,250,230,.36)'; c.lineWidth = 1.5; c.stroke(p); c.lineCap = 'butt'; };
+const rebake = () => { MEMO.clear(); const old = map; map = bake(G, W < 700 ? 1.5 : 2, true, map, true, seams); if (old && old.cv !== map.cv) forget(old); map.fx = null; { const now = new Set(Object.keys(G.cells).filter(k => G.cells[k].seen)); if (known && known.c === G.cells) FX.parted([...now].filter(k => !known.s.has(k)), G.age); known = { c: G.cells, s: now }; } map.folk = peopleOf(G, map.live); dirty = false; const near = nearLand(G); const kn = k => disc(k, 2).some(n => G.cells[n] && G.cells[n].seen); map.front = frontier(G).filter(([k]) => kn(k)); map.line = map.front.map(([k, i]) => { const [x, y] = pxk(k), a = CORN[i], b = CORN[(i + 1) % 6]; return [x + a[0] * S, y + a[1] * S, x + b[0] * S, y + b[1] * S]; }); map.names = []; for (const [k, i] of map.front) { const n = nbs(k)[i], o = nbs(n)[i]; if (map.names.length < 5 && !map.names.some(m => kd(m, o) < 9) && !(G.cells[o] && G.cells[o].seen)) map.names.push(o); } map.far = new Set(Object.keys(G.cells).filter(k => isFar(G, k, near))); };
 function blit(m) { ctx.drawImage(m.cv, -m.W / 2, -m.H / 2, m.W, m.H); }
 function frame(t) {
-  requestAnimationFrame(frame); FX.paperFall();
+  requestAnimationFrame(frame); if (!due(t)) return; FX.paperFall();
   if (!G) return; if (cine) return cine(t); if (!$('start').hidden) return living(t); if (dirty) rebake(); roll();
+  const cw = [cam.x, cam.y, cam.z].join(); if (cw !== camWas) { camWas = cw; camAt = t; } DEPTH.rest = t - camAt > 160 && !ptr.size;
   const sh = FX.jolt(), hold = cam; if (sh) cam = { ...cam, x: cam.x + sh[0] / cam.z, y: cam.y + sh[1] / cam.z };
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = P().fog; ctx.fillRect(0, 0, W, H);
   ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y); drawFog(ctx, G.age, cam.x, cam.y, (W + H) / cam.z); const calm = long || arms; blit(map); FX.play(ctx, 1); stir(t); if (!calm) FX.ground(ctx, G, map, t, view()); if (!calm) FX.air(ctx, G, map, t, view(), W, H, dpr);
@@ -65,11 +79,10 @@ const view = (z = cam.z, x = cam.x, y = cam.y) => ({ x, y, z, w: W / z / 2, h: H
 function stir(t, z = cam.z, x = cam.x, y = cam.y, M = G, m = map) { alive(ctx, M, m, still ? 9000 : t, view(z, x, y)); }
 function overlay(t) {
   const c = ctx, acc = P().acc;
-  if (settle) for (const k in G.cells) if (canClaim(G, k)) { const [x, y] = pxk(k), q = still ? .5 : .5 + Math.sin(t / 420 - Math.hypot(x, y) / 60) * .5; hexPath(c, x, y, S * (.86 + q * .05)); c.fillStyle = alpha(acc, .14 + q * .16); c.fill(); c.strokeStyle = 'rgba(16,14,30,.5)'; c.lineWidth = 5; c.stroke(); c.strokeStyle = '#fff8e2'; c.lineWidth = 2.4; c.stroke(); token(c, x, y, acc); }
+  if (settle) for (const k of memo('claim', () => Object.keys(G.cells).filter(k => canClaim(G, k)))) { const [x, y] = pxk(k); if (!inView(x, y)) continue; const q = still ? .5 : .5 + Math.sin(t / 420 - Math.hypot(x, y) / 60) * .5; hexPath(c, x, y, S * (.86 + q * .05)); c.fillStyle = alpha(acc, .14 + q * .16); c.fill(); c.strokeStyle = 'rgba(16,14,30,.5)'; c.lineWidth = 5; c.stroke(); c.strokeStyle = '#fff8e2'; c.lineWidth = 2.4; c.stroke(); token(c, x, y, acc); }
   // The frontier: past this line, people get lost
-  if (map.front && !long) { c.beginPath(); for (const [k, i] of map.front) { const [x, y] = pxk(k), a = CORN[i], b = CORN[(i + 1) % 6]; c.moveTo(x + a[0] * S, y + a[1] * S); c.lineTo(x + b[0] * S, y + b[1] * S); } c.lineCap = 'round'; c.lineWidth = 7; c.strokeStyle = 'rgba(30,20,60,.45)'; c.stroke(); c.setLineDash([9, 11]); c.lineWidth = 2.6; c.strokeStyle = 'rgba(214,200,255,.8)'; c.stroke(); c.setLineDash([]); c.lineCap = 'butt'; }
-  // Regions of seven: always faintly there, strong in the Long view, and clear round the space you chose
-  if (map.fl && !(long && G.age < 3)) { c.lineCap = 'round'; c.strokeStyle = 'rgba(10,18,22,.13)'; c.lineWidth = 3.6; c.stroke(map.fl); c.strokeStyle = 'rgba(255,250,230,.36)'; c.lineWidth = 1.5; c.stroke(map.fl); c.lineCap = 'butt'; }
+  if (map.line && !long) { c.beginPath(); for (const [x, y, X, Y] of map.line) if (inView(x, y)) { c.moveTo(x, y); c.lineTo(X, Y); } c.lineCap = 'round'; c.lineWidth = 7; c.strokeStyle = 'rgba(30,20,60,.45)'; c.stroke(); c.setLineDash([9, 11]); c.lineWidth = 2.6; c.strokeStyle = 'rgba(214,200,255,.8)'; c.stroke(); c.setLineDash([]); c.lineCap = 'butt'; }
+  // Regions of seven: strong in the Long view, and clear round the space you chose
   if (long && G.age < 3) regions(c);
   if (sel && !long && G.cells[sel] && G.cells[sel].own === 'p') { c.beginPath(); for (const [a, b] of rimOf(kidsOf(...UK(parentOf(sel))))) { c.moveTo(...a); c.lineTo(...b); } c.lineCap = 'round'; c.strokeStyle = 'rgba(10,16,20,.5)'; c.lineWidth = 6; c.stroke(); c.strokeStyle = alpha(acc, .95); c.lineWidth = 2.6; c.stroke(); c.lineCap = 'butt'; }
   if (arms) heat(c);
@@ -82,7 +95,7 @@ function overlay(t) {
   c.textAlign = 'center'; const fs = Math.min(17, 13 / cam.z); c.font = `700 ${fs}px "Alegreya Sans", sans-serif`; c.lineJoin = 'round';
   const label = (x, y, s, col) => { c.strokeStyle = 'rgba(10,16,20,.82)'; c.lineWidth = fs * .3; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); };
   if (cam.z > .55) for (const r of G.rivals) if (r.alive && r.met && G.cells[r.seat].seen) { const [x, y] = pxk(r.seat); plate(c, x, y - S * .98, r.name, r.col, Math.min(1.5, 1 / cam.z)); }
-  if (cam.z > .78 && !long) { const put = []; for (const k in G.cells) { const e = G.cells[k]; if (!e.mark || !e.seen) continue; const [x, y] = pxk(k), Y = y + S * .78, w = c.measureText(e.mark.n).width / 2 + fs * .4; if (put.some(p => Math.abs(p[0] - x) < p[2] + w && Math.abs(p[1] - Y) < fs * 1.15)) continue; put.push([x, Y, w]); label(x, Y, e.mark.n, '#fff3cf'); } } // a name never prints over another
+  if (cam.z > .78 && !long) { const put = []; for (const k in G.cells) { const e = G.cells[k]; if (!e.mark || !e.seen) continue; const [x, y] = pxk(k); if (!inView(x, y, S * 3)) continue; const Y = y + S * .78, w = c.measureText(e.mark.n).width / 2 + fs * .4; if (put.some(p => Math.abs(p[0] - x) < p[2] + w && Math.abs(p[1] - Y) < fs * 1.15)) continue; put.push([x, Y, w]); label(x, Y, e.mark.n, '#fff3cf'); } } // a name never prints over another
   for (const L of G.lost) if (L.st === 'out' && L.a === G.age && G.cells[K(L.q, L.r)] && G.cells[K(L.q, L.r)].seen) { const [x, y] = PX(L.q, L.r); cairn(c, x, y); if (cam.z > .6) label(x, y + S * .72, `${L.name}, last seen`, '#d9ccff'); }
   if (!long && cam.z > .4) { c.font = `700 ${fs * 1.15}px Eczar, Georgia, serif`; for (const k of map.names) { const [x, y] = pxk(k); label(x, y + 5, 'Faraway lands', '#c9b8ff'); } }
   // hearth smoke
@@ -109,14 +122,15 @@ function plate(c, x, y, s, col, z) { // a neighbour's name on a strip of cloth i
   c.drawImage(p.v, x - p.w * z / 2, y - 14 * z, p.w * z, 30 * z);
 }
 function regionEdges(c, k, soft) { const p = parentOf(k), [x, y] = pxk(k); nbs(k).forEach((n, i) => { if (parentOf(n) === p || soft && !(G.cells[n] && G.cells[n].seen && k < n)) return; const a = CORN[i], b = CORN[(i + 1) % 6]; c.moveTo(x + a[0] * S, y + a[1] * S); c.lineTo(x + b[0] * S, y + b[1] * S); }); }
+const known7 = () => memo('known7', () => { const ps = {}; for (const k in G.cells) if (G.cells[k].seen) ps[parentOf(k)] = 1; return ps; }), next7 = pk => memo('7' + pk, () => forecast(G, pk));
 function regions(c) { // the Long View: what each region would become if the age turned now
-  const ps = {}; for (const k in G.cells) if (G.cells[k].seen) ps[parentOf(k)] = 1;
-  for (const pk in ps) { const o = forecast(G, pk); if (!o.own) continue; c.fillStyle = alpha(o.b && CALL[o.b] ? CALL[o.b].col : '#fff2c4', .3); for (const k of kidsOf(...UK(pk))) if (G.cells[k]) { hexPath(c, ...pxk(k), S + .5); c.fill(); } }
-  c.lineCap = 'round'; for (const [w, col] of [[8, 'rgba(8,14,18,.55)'], [3.4, '#fff']]) { c.beginPath(); for (const k in G.cells) if (ps[parentOf(k)]) regionEdges(c, k); c.lineWidth = w; c.strokeStyle = col; c.stroke(); } c.lineCap = 'butt';
+  const ps = known7(), vis = onShow();
+  for (const pk in ps) { const o = next7(pk); if (!o.own) continue; c.fillStyle = alpha(o.b && CALL[o.b] ? CALL[o.b].col : '#fff2c4', .3); for (const k of kidsOf(...UK(pk))) if (G.cells[k] && inView(...pxk(k))) { hexPath(c, ...pxk(k), S + .5); c.fill(); } }
+  c.lineCap = 'round'; for (const [w, col] of [[8, 'rgba(8,14,18,.55)'], [3.4, '#fff']]) { c.beginPath(); for (const k of vis) if (ps[parentOf(k)]) regionEdges(c, k); c.lineWidth = w; c.strokeStyle = col; c.stroke(); } c.lineCap = 'butt';
 }
 function regionNames(c) {
-  const ps = {}; for (const k in G.cells) if (G.cells[k].seen) ps[parentOf(k)] = 1; c.lineJoin = 'round';
-  for (const pk in ps) { const o = forecast(G, pk), [x, y] = pxk(kidsOf(...UK(pk))[0]); if (o.n < 4) continue; const s = o.own ? title(o, G.age + 1) + (o.tier && o.b !== 'seat' ? `, rank ${o.tier}` : '') : o.mark ? o.mark.n : o.seen > 2 ? TERR[o.t].name : ''; if (!s) continue;
+  const ps = known7(); c.lineJoin = 'round';
+  for (const pk in ps) { const [x, y] = pxk(kidsOf(...UK(pk))[0]); if (!inView(x, y, S * 4)) continue; const o = next7(pk); if (o.n < 4) continue; const s = o.own ? title(o, G.age + 1) + (o.tier && o.b !== 'seat' ? `, rank ${o.tier}` : '') : o.mark ? o.mark.n : o.seen > 2 ? TERR[o.t].name : ''; if (!s) continue;
     if (!o.own && !o.mark) { c.font = '700 13px "Alegreya Sans", sans-serif'; c.textAlign = 'center'; c.strokeStyle = 'rgba(8,14,18,.75)'; c.lineWidth = 4; c.lineJoin = 'round'; c.strokeText(s, x, y + 4); c.fillStyle = 'rgba(255,250,232,.85)'; c.fillText(s, x, y + 4); continue; }
     c.font = '700 15px Eczar, Georgia, serif'; const w = c.measureText(s).width + 20; c.fillStyle = o.own ? P().panel : 'rgba(10,20,25,.6)'; c.beginPath(); c.roundRect(x - w / 2, y - 14, w, o.own ? 36 : 25, 6); c.fill(); c.fillStyle = o.b && CALL[o.b] ? CALL[o.b].col : '#fff6dc'; c.textAlign = 'center'; c.fillText(s, x, y + 4);
     if (o.work !== undefined) { const n = PROJECTS[o.work].n.replace(/^The /, 'with the '); c.font = '700 12px "Alegreya Sans", sans-serif'; c.strokeStyle = 'rgba(8,14,18,.8)'; c.lineWidth = 4; c.strokeText(n, x, y + 36); c.fillStyle = '#fff6dc'; c.fillText(n, x, y + 36); }
@@ -124,12 +138,13 @@ function regionNames(c) {
 }
 
 // The military view: how well each space would hold, and how strong everyone is
+const holds = k => memo('h' + k, () => { const w = shelter(G, k), D = guardOf(G, k).D; return { w, D, p: w || G.cells[k].b === 'seat' ? 1 : 1 - winP(threatOf(G).s, D) }; });
 function heat(c) {
-  const T = threatOf(G).s; for (const k in G.cells) { const e = G.cells[k]; if (!e.seen) continue; const [x, y] = pxk(k); hexPath(c, x, y, S * .97);
-    if (e.own === 'p') { const p = shelter(G, k) || e.b === 'seat' ? 1 : 1 - winP(T, guardOf(G, k).D); c.fillStyle = `hsla(${Math.round(4 + 146 * Math.max(0, Math.min(1, (p - .15) / .7)))},70%,45%,.5)`; } else if (typeof e.own === 'number') { const r = rival(G, e.own); c.fillStyle = alpha(r.col, .42); } else c.fillStyle = 'rgba(14,20,28,.42)'; c.fill(); }
+  for (const k of onShow()) { const e = G.cells[k]; if (!e.seen) continue; const [x, y] = pxk(k); hexPath(c, x, y, S * .97);
+    if (e.own === 'p') { const p = holds(k).p; c.fillStyle = `hsla(${Math.round(4 + 146 * Math.max(0, Math.min(1, (p - .15) / .7)))},70%,45%,.5)`; } else if (typeof e.own === 'number') { const r = rival(G, e.own); c.fillStyle = alpha(r.col, .42); } else c.fillStyle = 'rgba(14,20,28,.42)'; c.fill(); }
 }
 function strengths(c, spot) {
-  for (const k in G.cells) { const e = G.cells[k]; if (!e.seen || !e.own) continue; const [x, y] = pxk(k), z = cam.z < .6 ? 1.25 : 1; if (e.own === 'p') { const w = shelter(G, k), p = e.b === 'seat' || w ? 1 : 1 - winP(threatOf(G).s, guardOf(G, k).D); if (e.b === 'seat') continue; badge(c, x, y + 20, guardOf(G, k).D, p > .66 ? '#2c7a4b' : p > .4 ? '#a8741a' : '#a8323c', z); if (w) { c.strokeStyle = '#fff'; c.lineWidth = 1.6; c.strokeRect(x - 15 * z, y + 8 * z, 30 * z, 1); } } else { const r = rival(G, e.own); badge(c, x, y + (e.rseat ? 6 : 14), defence(G, k), shade(r.col, -.35), e.rseat ? 1.35 * z : z); } }
+  for (const k of onShow()) { const e = G.cells[k]; if (!e.seen || !e.own) continue; const [x, y] = pxk(k), z = cam.z < .6 ? 1.25 : 1; if (e.own === 'p') { if (e.b === 'seat') continue; const { w, p, D } = holds(k); badge(c, x, y + 20, D, p > .66 ? '#2c7a4b' : p > .4 ? '#a8741a' : '#a8323c', z); if (w) { c.strokeStyle = '#fff'; c.lineWidth = 1.6; c.strokeRect(x - 15 * z, y + 8 * z, 30 * z, 1); } } else { const r = rival(G, e.own); badge(c, x, y + (e.rseat ? 6 : 14), memo('d' + k, () => defence(G, k)), shade(r.col, -.35), e.rseat ? 1.35 * z : z); } }
   const tag = (o, v, col, ink) => { const [x, y, e] = spot(o); if (e.seen) badge(c, x + 15, y - 24, v, col, 1.15, ink); };
   for (const u of G.units) tag(u, u.str, shade(rival(G, u.own).col, -.1)); for (const b of G.bands) if (G.cells[K(b.q, b.r)].seen) { const [x, y] = PX(b.q, b.r); badge(c, x + 15, y - 24, b.str, '#d6344a', 1.25); }
   for (const p of G.parties) tag(p, force(G, p), P().acc, '#14181c');
@@ -194,7 +209,7 @@ function doClaim(k) { const r0 = { ...G.res }; if (claim(G, k)) { SFX.play('sett
 function after() { goalCheck(G); dirty = true; toasts(); if (who && !G.parties.includes(who)) pickParty(null); save(); pump(); }
 
 // ---- Panels ----
-function refresh() { if (who) pickParty(G.parties.includes(who) ? who : null); panels(); }
+function refresh() { MEMO.clear(); if (who) pickParty(G.parties.includes(who) ? who : null); panels(); }
 function theme() { const p = P(), r = document.documentElement.style; r.setProperty('--panel', p.panel); r.setProperty('--panel2', p.panel2); r.setProperty('--ink', p.ink); r.setProperty('--acc', p.acc); r.setProperty('--fog', p.fog); Object.assign(document.documentElement.dataset, { age: G.age, look: LOOK }); }
 function panels() {
   GO = new Set(G.parties.filter(p => canGo(G, p)).map(p => p.id)); const st = p => p.way ? 'Wayward' : GO.has(p.id) ? 'Can move' : canStrike(G, p) ? 'Can attack' : 'Done';
@@ -419,7 +434,7 @@ function play(ms, draw, then) { $('cine').classList.remove('lit'); let t0 = 0, o
 function turning() {
   if (G.age > 2 || !(canTurnAge(G) || G.ready)) return; shut(1); G.pend = null; G.queue = []; sel = null; pickParty(null); settle = long = false; $('hud').hidden = true; FX.clear();
   const M0 = { age: G.age, R: G.R, cells: G.cells, trail: G.trail, road: G.road, rivals: G.rivals, stage: G.stage }, oldKeys = Object.keys(G.cells).filter(k => G.cells[k].seen), old = bake(M0, W < 700 ? 1.5 : 2, false), P0 = P(), cam0 = { ...cam }, name0 = A().name;
-  const own = oldKeys.filter(k => forecast(G, parentOf(k)).own), L = turnAge(G); map = null; L.name0 = name0; G.ledger = L; SFX.play('age_turn', { age: G.age }); theme(); rebake(); dirty = false; save(); const z1 = homeZ();
+  const own = oldKeys.filter(k => forecast(G, parentOf(k)).own), L = turnAge(G); forget(map); map = null; L.name0 = name0; G.ledger = L; SFX.play('age_turn', { age: G.age }); theme(); rebake(); dirty = false; save(); const z1 = homeZ();
   // Every region that lives on is cut into its seven spaces, once, so they can fold
   const seen0 = new Set(oldKeys), F = [...new Set(own.map(parentOf))].map(pk => ({ c: pxk(heart(pk)), k: kidsOf(...UK(pk)).filter(k => seen0.has(k)) })), tq = Math.min(old.ss, 1.6), tw = Math.ceil(S * 2.1 * tq), cols = Math.max(1, Math.floor(4000 / tw)), sheet = document.createElement('canvas'), sc2 = sheet.getContext('2d'); let n = 0;
   sheet.width = cols * tw; sheet.height = Math.ceil(own.length / cols + 1) * tw; for (const f of F) f.k = f.k.map(k => { const [x, y] = pxk(k), sx = n % cols * tw, sy = Math.floor(n / cols) * tw; n++; sc2.save(); sc2.setTransform(tq, 0, 0, tq, sx + tw / 2, sy + tw / 2); hexPath(sc2, 0, 0, S * 1.02); sc2.clip(); sc2.drawImage(old.cv, -old.W / 2 - x, -old.H / 2 - y, old.W, old.H); sc2.restore(); sc2.setTransform(tq, 0, 0, tq, sx + tw / 2, sy + tw / 2); hexPath(sc2, 0, 0, S * .985); sc2.strokeStyle = 'rgba(255,244,214,.75)'; sc2.lineWidth = 1.6; sc2.stroke(); return [x, y, sx, sy]; });
@@ -445,7 +460,7 @@ function turning() {
     const up = (f - .2) / .42; if (up > 0 && up < 1) for (let i = 0; i < 11; i++) { const g = i * 2.4 + .4, v = up * 1.5 - hash('up', i) * .5; if (v <= 0 || v >= 1) continue; const q = 2.6 - v * 1.9, D = Math.max(W, H) * (.36 + hash('uq', i) * .3) * q; c.globalAlpha = Math.sin(v * Math.PI) * .6; FX.put(c, FX.cloud(i % 3), W / 2 + Math.cos(g) * D, H / 2 + Math.sin(g) * D * .72, 760 * q, 440 * q); }
     const sw = (f - .7) / .22; if (sw > 0 && sw < 1) { const x = -W * .5 + sw * W * 2, g = c.createLinearGradient(x - W * .3, 0, x + W * .3, H * .35); g.addColorStop(0, 'rgba(255,226,160,0)'); g.addColorStop(.5, 'rgba(255,236,190,.26)'); g.addColorStop(1, 'rgba(255,226,160,0)'); c.globalAlpha = Math.sin(sw * Math.PI); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over'; } c.globalAlpha = 1;
     f < .15 ? cap(`The ${name0} ends`) : f < .5 ? cap('Seven spaces become one') : f < .64 ? cap('') : cap(`The ${A().name}`, 'big', `${L.from.know} spaces became ${L.to.know}`); $('cine').classList.toggle('lit', f > .64);
-  }, () => { cam = { x: 0, y: 0, z: z1 }; $('hud').hidden = false; refresh(); ledger(L); });
+  }, () => { forget(old); sheet.width = 0; cam = { x: 0, y: 0, z: z1 }; $('hud').hidden = false; refresh(); ledger(L); });
 }
 function ledger(L) {
   const FM = { lost: 'Descended from your own lost ones. They still ask why nobody came.', raid: 'You raided them. They have not forgotten, and neither have their children.', route: 'Your trade route holds. They meet you as friends.', friend: 'You were good neighbours. It still counts.', gift: 'They kept the bowl your gift came in.', met: 'You passed each other by. They know your smoke, not your name.', joined: 'They joined you freely. Their quarter keeps its own festivals.', taken: 'You took them in by force. Their quarter keeps its own songs.' };
@@ -508,7 +523,7 @@ $('end').onclick = end;
 function save() { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch { } }
 function load() { try { const g = JSON.parse(localStorage.getItem(KEY)); return g && g.v === 1 && (g.walk ? g.walk.picks : g.cells) ? g : null; } catch { return null; } }
 function enter(g, isNew) {
-  G = g; theme(); size(); $('toasts').textContent = ''; dirty = true; G.units = G.units || []; G.lost = G.lost || []; G.corps = G.corps || {}; if (widen(G)) toast('The land goes on further than anyone thought', 't'); map = null; anim = []; lens = []; cam = { x: 0, y: 0, z: homeZ() }; $('start').hidden = true; SHOW = null; known = null; FX.clear(); $('goals').classList.remove('shut'); if (G.over) return finale(); $('hud').hidden = false; pickParty(null); sel = null; refresh();
+  G = g; theme(); size(); $('toasts').textContent = ''; dirty = true; G.units = G.units || []; G.lost = G.lost || []; G.corps = G.corps || {}; if (widen(G)) toast('The land goes on further than anyone thought', 't'); if (SHOW) for (const id in SHOW.L) forget(SHOW.L[id].m); forget(map); map = null; anim = []; lens = []; cam = { x: 0, y: 0, z: homeZ() }; $('start').hidden = true; SHOW = null; known = null; FX.clear(); $('goals').classList.remove('shut'); if (G.over) return finale(); $('hud').hidden = false; pickParty(null); sel = null; refresh();
   if (isNew) modal({ keys: area('0,0'), zoom: .95, h: A().intro[0], x: A().intro[1], html: '<p>Walk and explore. Settle spaces with <b>food</b> and build on them with <b>goods</b>. When this age ends, everything here folds into the middle of a much bigger map, so where you build, how you walk and who you befriend all come with you.</p>', go: 'Begin', then: () => { next(); done(); } });
   else if (G.ledger) ledger(G.ledger); else { if (G.pend) { G.queue.unshift(G.pend); G.pend = null; } pump(); }
 }
@@ -536,6 +551,7 @@ function showcase(clan, seed, at) {
   G = newGame(seed, clan, null); theme(); size(); map = null; dirty = true; const C = G.cells, R = seeded('show' + seed); for (const k in C) { const c = C[k]; c.seen = kd(k, '0,0') < 8 ? 1 : 0; delete c.site; }
   const plan = ['town', 'g', 'g', 'm', 't', 'l'], near = Object.keys(C).filter(k => typeof C[k].own !== 'number').sort((a, b) => kd(a, '0,0') - kd(b, '0,0') || hash(a) - hash(b)); near.forEach(k => { const c = C[k], d = kd(k, '0,0'); if (!d || d > 4 || R() < [0, 0, .1, .4, .75][d]) return; c.own = 'p'; if (c.t === 'water' || c.t === 'mtn' && R() < .5) return; if (c.b) return; const nb = nbs(k).map(n => C[n] && C[n].b).filter(b => b && b !== 'seat' && b !== 'town'); c.b = d === 1 ? plan[(R() * 6) | 0] : nb.length && R() < .5 ? nb[0] : ['g', 'g', 'm', 't', 'w', 'l'][R() * 6 | 0]; c.tier = 1 + (R() * 3 | 0); c.who = 'Mira'; });
   const way = {}; for (const k of near) if (C[k].b && kd(k, '0,0') < 4) { const n = nbs(k).filter(n => C[n] && C[n].b && kd(n, '0,0') < kd(k, '0,0'))[0]; if (n) way[EK(k, n)] = 4; } G.trail = {}; G.road = way; G.stage = 2; G.bands = []; G.rivals.forEach(r => { r.met = 1; r.route = null; });
+  if (SHOW) for (const id in SHOW.L) forget(SHOW.L[id].m);
   SHOW = { at, i: 0, L: {}, look: LOOK, t0: 0, wave: 0, next: null };
 }
 function scenery(a) { const id = LOOK + a; if (SHOW.L[id]) return SHOW.L[id]; const M = { ...G, age: a, trail: a ? {} : G.road, road: a ? G.road : {}, turn: a ? G.turn : 1 }, m = bake(M, W < 700 ? 1.3 : 1.6, true, null, true); m.folk = peopleOf(M, m.live); return SHOW.L[id] = { M, m }; }

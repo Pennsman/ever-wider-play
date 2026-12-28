@@ -107,18 +107,19 @@ function looksLike(M, keys) {
   return s;
 }
 // Render a whole age to an offscreen canvas. Its centre is the world origin. Given the last one, only what changed is repainted.
-function bake(M, ss, bg = true, last, alive) {
+function bake(M, ss, bg = true, last, alive, over) {
   const near = Math.min(M.R, 9) + .5; let X = Math.sqrt(3) * near, Y = 1.5 * near; // only as big as what has been seen: a smaller picture is a sharper one
   for (const k in M.cells) if (M.cells[k].seen) { const e = M.cells[k]; X = Math.max(X, Math.abs(HX(e.q, e.r)) + 1.8); Y = Math.max(Y, Math.abs(HY(e.q, e.r)) + 1.8); }
-  X = Math.ceil(X / 6) * 6; Y = Math.ceil(Y / 6) * 6; const W = Math.ceil(S * X * 2 + 260), H = Math.ceil(S * Y * 2 + 280); ss = Math.min(ss, Math.sqrt(16e6 / W / H)); const keys = Object.keys(M.cells), sig = looksLike(M, keys), all = [LOOK, M.age, M.stage, M.res && isWinter(M), W, H, alive].join();
+  X = Math.ceil(X / 6) * 6; Y = Math.ceil(Y / 6) * 6; const W = Math.ceil(S * X * 2 + 260), H = Math.ceil(S * Y * 2 + 280); ss = Math.min(ss, Math.sqrt((innerWidth < 700 ? 12e6 : 16e6) / W / H)); const keys = Object.keys(M.cells), sig = looksLike(M, keys), kin = [LOOK, M.age, M.stage, M.res && isWinter(M), ss, alive].join(), all = [kin, W, H].join();
   let cv, c, part = null, deep = null;
-  if (last && last.all === all) { part = keys.filter(k => sig[k] !== last.sig[k]); if (!part.length) return Object.assign(last, { sig }); cv = last.cv; deep = DEPTH.carry(last.deep, part); } else { cv = document.createElement('canvas'); cv.width = W * ss; cv.height = H * ss; }
+  if (last && last.all === all) { part = keys.filter(k => sig[k] !== last.sig[k]); if (!part.length) return Object.assign(last, { sig }); cv = last.cv; deep = DEPTH.carry(last.deep, part); } else if (last && last.kin === kin && W >= last.W && H >= last.H && (W - last.W) * ss % 2 === 0 && (H - last.H) * ss % 2 === 0) { // the known world grew: same picture, bigger sheet
+    part = keys.filter(k => sig[k] !== last.sig[k]); cv = document.createElement('canvas'); cv.width = W * ss; cv.height = H * ss; cv.getContext('2d').drawImage(last.cv, (W - last.W) * ss / 2, (H - last.H) * ss / 2); if (!part.length) part = [keys[0]]; } else { cv = document.createElement('canvas'); cv.width = W * ss; cv.height = H * ss; }
   c = cv.getContext('2d'); c.save();
   if (part) { const r = S * 3.4, f = v => Math.floor(v * ss); c.beginPath(); for (const k of part) { const [x, y] = pxk(k), a = f(x - r + W / 2), b = f(y - r + H / 2); c.rect(a, b, f(x + r + W / 2) - a, f(y + r + H / 2) - b); } c.clip(); c.clearRect(0, 0, cv.width, cv.height); const px = part.map(pxk); VIEW = [Math.min(...px.map(p => p[0])) - r - 2, Math.min(...px.map(p => p[1])) - r - 2, Math.max(...px.map(p => p[0])) + r + 2, Math.max(...px.map(p => p[1])) + r + 2]; }
-  c.scale(ss, ss); c.translate(W / 2, H / 2); LIVE = alive ? liveLayer(W, H) : null; paint(c, M, keys); const live = LIVE; LIVE = null;
+  c.scale(ss, ss); c.translate(W / 2, H / 2); const near1 = k => { if (!VIEW) return true; const [x, y] = pxk(k); return x > VIEW[0] - S * 3 && x < VIEW[2] + S * 3 && y > VIEW[1] - S * 3 && y < VIEW[3] + S * 3; }; LIVE = alive ? liveLayer(W, H) : null; paint(c, M, keys, part ? { near: near1 } : {}); const live = LIVE; LIVE = null;
   if (bg && M.lost) { const near = nearLand(M); for (const k of keys) if (M.cells[k].seen && isFar(M, k, near)) { const [x, y] = pxk(k); hexPath(c, x, y, S + .6); c.fillStyle = 'rgba(48,34,104,.26)'; c.fill(); } }
   if (bg) { const seen = k => M.cells[k] && M.cells[k].seen; LK().veil(c, M.age, palOf(M.age), [...new Set(keys.filter(seen).flatMap(nbs).filter(k => !seen(k)))], seen); }
-  VIEW = null; c.restore(); return { cv, W, H, ss, sig, all, live, deep };
+  if (over) over(c, near1); VIEW = null; c.restore(); return { cv, W, H, ss, sig, kin, all, live, deep };
 }
 // A small picture of a few cells, fitted into a canvas element
 function vignette(el, M, keys, zoom = 1, o = {}) {

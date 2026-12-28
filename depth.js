@@ -39,16 +39,20 @@ const DEPTH = (() => {
     for (const p of P) { c.drawImage(m.cv, X0 + p.x, Y0 + p.y, p.w, p.h, p.u, p.t, p.w, p.h); cols[p.c].push({ b: lo + (p.v - 1) * STEP, x: x0 + p.x / ss, y: y0 + p.y / ss, w: p.w / ss, h: p.h / ss, u: p.u, t: p.t, W: p.w, H: p.h, cv, n: 0 }); }
     C.cv = cv; return C;
   }
-  let stampNo = 0;
+  let stampNo = 0, lastAt = -1e9; const wipe = C => { if (C.cv) C.cv.width = 0; };
   return {
+    rest: true, // false while the view is moving: that is no time for heavy work
+    drop(m) { if (m.deep) for (const C of m.deep.values()) wipe(C); m.deep = null; },
     // Which parts of the painting are still right after some spaces were repainted
     carry(old, part) { if (!old) return null; const r = S * 3.4 + 8, px = part.map(pxk); for (const C of old.values()) if (C.old || px.some(([x, y]) => x + r > C.x0 && x - r < C.x0 + CW && y + r > C.y0 && y - r < C.y0 + CH)) C.old = 1; return old; },
     // want: the boxes about to be drawn. Makes what is missing, a little each frame
     ready(M, m, want, ms) {
       const D = m.deep || (m.deep = new Map()), w = Math.round(CW * m.ss) / m.ss, h = Math.round(CH * m.ss) / m.ss, need = new Map(), t0 = performance.now(); m.dw = w; m.dh = h;
       for (const [a, b, c, d] of want) for (let j = Math.floor((b + m.H / 2) / h); j <= Math.floor((d + m.H / 2) / h); j++) for (let i = Math.floor((a + m.W / 2) / w); i <= Math.floor((c + m.W / 2) / w); i++) { const k = i + '_' + j, C = D.get(k); if (!C || C.old) need.set(k, [i, j, C ? 0 : 1, (need.get(k) || [0, 0, 0, 0])[3] + 1]); else C.t = t0; }
-      if (need.size) for (const [k, [i, j]] of [...need].sort((a, b) => b[1][2] - a[1][2] || b[1][3] - a[1][3])) { const C = build(M, m, i, j); C.t = t0; D.set(k, C); if (performance.now() - t0 > ms) break; }
-      if (D.size > 170) for (const [k] of [...D].sort((a, b) => a[1].t - b[1].t).slice(0, D.size - 150)) D.delete(k); stampNo++;
+      if (need.size && (ms > 20 || this.rest && t0 - lastAt > 70)) for (const [k, [i, j]] of [...need].sort((a, b) => b[1][2] - a[1][2] || b[1][3] - a[1][3])) { const C = build(M, m, i, j), was = D.get(k); if (was) wipe(was); C.t = t0; D.set(k, C); if (performance.now() - t0 > ms) break; }
+      if (need.size) lastAt = performance.now();
+      let now = 0; for (const C of D.values()) if (t0 - C.t < 50) now++; const most = Math.min(170, now * 2 + 14); // keep what is on show, and about as much again
+      if (D.size > most) for (const [k, C] of [...D].sort((a, b) => a[1].t - b[1].t).slice(0, D.size - most)) if (t0 - C.t > 50) { wipe(C); D.delete(k); } stampNo++;
     },
     has(m, x, y) { return m.deep && m.deep.has(Math.floor((x + m.W / 2) / m.dw) + '_' + Math.floor((y + m.H / 2) / m.dh)); },
     // Everything painted that stands nearer than y and covers part of this box, each piece once a frame
