@@ -4,23 +4,22 @@
 // ---- Difficulty ----
 // Level 2 is the game as it was first balanced, so its numbers must stay neutral.
 // every/from/cap/num: roaming raiders (turns between, first turn, most at once, how many come). band: raider strength.
-// str/grow: neighbours' strength, and how fast they spread. raid: how often hostile neighbours attack. hits: spaces one band can strike.
-// Neighbours. grow/size/room: how fast they settle, how much land they want, how far from home they go. crowd: they settle right beside you.
-// crew: extra parties of theirs on the road. home: chance a new space of theirs is built on at once. work: chance a turn that they build or improve.
+// str: neighbours' strength. inc: what their land yields, against what yours would. raid: how often hostile neighbours attack. hits: spaces one band can strike.
+// Neighbours. They pay what you pay, see folkTurn. room: how far from home they go. crowd: they settle right beside you.
+// crew: extra parties of theirs on the road. home: chance that a space they begin the age with is built on.
 // fort: how much each rank of a fort of theirs adds to the land round it. watch: chance to send out guards when your warbands come near. back: chance they come to retake what you took.
 // feud: how often they fight each other. near: raiders set out from their closest land. seize: chance that raiders of theirs keep a built space they win.
-// take: share of your stores a raid carries off. turn: chance a turn that an unfriendly neighbour turns on you. trial/lose: the age's great test.
+// take: share of your stores a raid carries off. turn: chance a turn that an unfriendly neighbour turns on you. trial: how much the age's great test asks.
 const DIFF = [null,
-  { n: 'Gentle', x: 'Raiders are rare and weak, and neighbours keep to themselves. A game about building.', every: 10, from: 9, cap: 1, num: 1, band: .75, str: .8, grow: .55, size: .75, room: 0, crowd: 0, crew: 0, home: .2, work: 0, fort: 0, watch: 0, back: 0, feud: .5, near: 0, seize: 0, raid: .5, hits: 1, take: 0, turn: 0, trial: .8, lose: -1, hurt: 1 },
-  { n: 'Steady', x: 'Now and then somebody tests your borders. Neighbours spread slowly.', every: 7, from: 6, cap: 2, num: 1, band: 1, str: 1, grow: 1, size: 1, room: 0, crowd: 0, crew: 0, home: .3, work: 0, fort: 0, watch: 0, back: 0, feud: 1, near: 0, seize: 0, raid: 1, hits: 1, take: 0, turn: 0, trial: 1, lose: 0, hurt: 1 },
-  { n: 'Restless', x: 'Raiders come often. Neighbours build, guard their land and claim more of the map, and those you ignore may turn on you.', every: 4, from: 4, cap: 3, num: 1, band: 1.3, str: 1.2, grow: 1.5, size: 1.2, room: 1, crowd: 0, crew: 1, home: .45, work: .28, fort: .1, watch: .35, back: .4, feud: 1.4, near: 1, seize: .25, raid: 2, hits: 2, take: .1, turn: .035, trial: 1.15, lose: 0, hurt: 1 },
-  { n: 'Harsh', x: 'Raiders come in pairs. Neighbours settle right beside you, wall themselves in, and come back for what you take.', every: 4, from: 4, cap: 4, num: 2, band: 1.6, str: 1.4, grow: 2, size: 1.4, room: 1, crowd: 1, crew: 1, home: .6, work: .42, fort: .15, watch: .6, back: .65, feud: 1.7, near: 1, seize: .5, raid: 2.8, hits: 2, take: .17, turn: .06, trial: 1.3, lose: 1, hurt: 2 },
-  { n: 'Merciless', x: 'Neighbours race you for every space, build as fast as you do, and keep whatever they can seize.', every: 3, from: 3, cap: 6, num: 2, band: 2, str: 1.7, grow: 2.7, size: 1.6, room: 2, crowd: 1, crew: 2, home: .75, work: .6, fort: .2, watch: .85, back: .9, feud: 2, near: 1, seize: .75, raid: 4, hits: 3, take: .25, turn: .1, trial: 1.5, lose: 2, hurt: 2 },
+  { n: 'Gentle', x: 'Raiders are rare and weak, and neighbours keep to themselves. A game about building.', every: 10, from: 9, cap: 1, num: 1, band: .75, str: .8, inc: 0.55, room: 0, crowd: 0, crew: 0, home: 0.5, fort: 0, watch: 0, back: 0, feud: .5, near: 0, seize: 0, raid: .5, hits: 1, take: 0, turn: 0, trial: 0.8, hurt: 1 },
+  { n: 'Steady', x: 'Now and then somebody tests your borders. Neighbours live off a little less than you do.', every: 7, from: 6, cap: 2, num: 1, band: 1, str: 1, inc: 0.8, room: 0, crowd: 0, crew: 0, home: 0.6, fort: 0, watch: 0, back: 0, feud: 1, near: 0, seize: 0, raid: 1, hits: 1, take: 0, turn: 0, trial: 1, hurt: 1 },
+  { n: 'Restless', x: 'Raiders come often. Neighbours earn as much from their land as you do from yours, guard it well, and those you ignore may turn on you.', every: 4, from: 4, cap: 3, num: 1, band: 1.3, str: 1.2, inc: 1, room: 1, crowd: 0, crew: 1, home: 0.7, fort: .1, watch: .35, back: .4, feud: 1.4, near: 1, seize: .25, raid: 2, hits: 2, take: .1, turn: .035, trial: 1.1, hurt: 1 },
+  { n: 'Harsh', x: 'Raiders come in pairs. Neighbours earn a third more than you, settle right beside you, wall themselves in, and come back for what you take.', every: 4, from: 4, cap: 4, num: 2, band: 1.6, str: 1.4, inc: 1.3, room: 1, crowd: 1, crew: 1, home: 0.8, fort: .15, watch: .6, back: .65, feud: 1.7, near: 1, seize: .5, raid: 2.8, hits: 2, take: .17, turn: .06, trial: 1.15, hurt: 2 },
+  { n: 'Merciless', x: 'Neighbours earn far more than you, race you for every space, and keep whatever they can seize.', every: 3, from: 3, cap: 6, num: 2, band: 2, str: 1.7, inc: 1.7, room: 2, crowd: 1, crew: 2, home: 0.9, fort: .2, watch: .85, back: .9, feud: 2, near: 1, seize: .75, raid: 4, hits: 3, take: .25, turn: .1, trial: 1.25, hurt: 2 },
 ];
 const difOf = G => DIFF[G.dif] || DIFF[2];
-const trialLoss = G => Math.max(1, 2 + G.age + difOf(G).lose);
 function trialFor(G, T) { // the same test, asking for more or less. Small counts, such as friends, stay as they are
-  const m = difOf(G).trial; if (m === 1) return T;
+  const m = difOf(G).trial * (has1(G, 'frost') ? .75 : 1); if (m === 1) return T;
   const f = ([x, k, n]) => { if (n < 6) return [x, k, n]; const v = Math.round(n * m); return [x.replace(String(n), v), k, v]; };
   return { ...T, a: f(T.a), b: f(T.b) };
 }

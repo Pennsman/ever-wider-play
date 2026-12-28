@@ -234,7 +234,7 @@ const SFX = (() => {
     if (G.alarm) list.push('raid'); else if (a.won > b.won) list.push('held'); else if (a.bands.some(i => !b.bands.includes(i)) || T.some(x => /gathering at the border|coming for the land/.test(x))) list.push('warn'); else if (T.some(x => /^Hunger/.test(x))) list.push('hunger'); else if (a.way.some(i => !b.way.includes(i)) && !big) list.push('wayward');
     if (list.length < 2 && a.paid > b.paid && !big) list.push('project_pay'); play('endturn', { turn: G.turn }); if (list[1]) play(list[1], { delay: list[1] === 'project_pay' ? .3 : .22, n: a.paid - b.paid + 2 }); busy = Date.now() + (big || list.length > 1 ? list[1] && list[1] !== 'project_pay' ? 1100 : 300 : 200); return list;
   }
-  const CARD = { cards: 'discovery', event: 'event', site: 'event', contact: 'meet', far: 'wayward', lost: 'lost', back: 'back', plea: 'meet', stage: 'stage', proj: 'project_done', ready: 'longview' };
+  const CARD = { cards: 'discovery', event: 'event', site: 'event', contact: 'meet', far: 'wayward', lost: 'lost', back: 'back', plea: 'meet', stage: 'stage', proj: 'project_done', goal: 'stage' };
   const card = q => { const x = q.type === 'trial' ? q.ok ? 'trial_ok' : 'trial_bad' : CARD[q.type]; if (x) play(x, { delay: Math.max(0, busy - Date.now()) / 1000 }); return x; };
   const tell = x => { const m = /: \d+ (food|goods|lore)$/.exec(x), n = m ? { food: 'food', goods: 'coin', lore: 'lore' }[m[1]] : / sworn in$/.test(x) ? 'unlock' : 'toast'; play(n); return n; };
 

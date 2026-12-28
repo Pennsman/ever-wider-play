@@ -77,10 +77,7 @@ function wander(st, E) {
     const it = [], z = 1.45, s = 12.5, tt = E.still ? 0 : t, p = pts[pts.length - 1];
     if (go && !night()) { const a = pts[pts.length - 2], len = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1; folk.forEach((o, i) => { const u = Math.max(0, go.u * (1 + .5 * folk.length * 12 / len) - i * 12.5 / len); const v = Math.min(1, u), [x, y] = curve(a, p, v), [x2] = curve(a, p, Math.min(1, v + .02)); it.push([o, x, y + (i % 2 ? 4 : -2), u > 0 && u < 1 ? 'walk' : 'idle', x2 >= x ? 1 : -1, tt / 620 + i * .37]); }); }
     else { folk.forEach((o, i) => { const g = (i + .5) / folk.length * TAU + .5, r = 23; it.push([o, p[0] + Math.cos(g) * r, p[1] + Math.sin(g) * r * .52 + 3, i % 3 === 1 ? 'sit' : i % 3 ? 'talk' : 'idle', Math.cos(g) > 0 ? -1 : 1, tt / 2600 + i * .3]); }); }
-    const fire = (!go || night()) && [p[0], p[1] + 3];
-    if (fire) { c.save(); c.globalCompositeOperation = 'lighter'; const R = 1 + Math.sin(tt / 130) * .04 + Math.sin(tt / 53) * .025; c.globalAlpha = .5; FX.put(c, FX.glow('#ff8a34'), fire[0], fire[1], 250 * R, 190 * R); c.globalAlpha = .75; FX.put(c, FX.glow('#ffb45a'), fire[0], fire[1] - 3, 92 * R); c.restore(); it.push([null, fire[0], fire[1]]); }
     it.sort((a, b) => a[2] - b[2]); for (const [o, x, y, pose, d, f] of it) {
-      if (!o) { ell(c, '#3a2a22', x, y, 8, 3); const w = Math.sin(tt / 90) * 1.4; poly(c, '#ff8c3a', x - 5, y, x + w, y - 15 - w, x + 5, y); poly(c, '#ffe08a', x - 2.6, y, x + w * .6, y - 8, x + 2.6, y); for (let j = 0; j < 11 && !E.still; j++) { const u = (t / (1900 + j * 130) + j / 11) % 1; c.globalAlpha = (1 - u) * Math.min(1, u * 8); FX.put(c, FX.glow('#ffb24a'), x + Math.sin(u * 8 + j * 2) * (4 + u * 9) + u * 8, y - 10 - u * 58, 5.5 - u * 3); } c.globalAlpha = 1; continue; }
       const sp = o.beast ? beastS(0, s * 1.3, o.beast, pose === 'walk' ? f * 1.4 : 0, null, d) : folkS(0, +(s * z * (o.kid ? .68 : o.big ? 1.12 : 1)).toFixed(1), o, pose, f, pose === 'sit' ? null : o.it, d); stamp(c, sp, x, y);
     }
   }

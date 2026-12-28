@@ -13,7 +13,7 @@ const CK = ['g', 'm', 't', 'w', 'l'];
 // R: how many spaces from home to the frontier. near: neighbours close by. folk: all of them, the rest further out. sites: things to find.
 const AGES = [
   {
-    name: 'Hearth Age', unit: 'season', R: 14, water: .33, scale: 1, cost: 1.15, near: 4, folk: 7, sites: 80, limit: 40,
+    name: 'Hearth Age', unit: 'season', R: 14, water: .33, scale: 1, cost: 1.15, near: 4, folk: 7, sites: 80,
     stages: [['Homestead', 0], ['Compound', 9], ['Village', 17]], people: 9,
     rival: n => `the ${n} family`, party: ['Wayfarer', 'Hunters'],
     b: { g: 'Garden', m: "Knapper's yard", t: 'Swap ground', w: 'Palisade', l: 'Story circle', town: 'Hamlet', seat: 'The Hearth' },
@@ -21,7 +21,7 @@ const AGES = [
     pal: { grass: '#8fb850', forest: '#5f9648', hill: '#b5a95a', mtn: '#9a9a8c', marsh: '#7ea26b', water: '#3f9bb0', dry: '#d3bd76', snow: '#e4ebe6', tree: '#2f6b3c', tree2: '#4b8a3f', trunk: '#5b4128', rock: '#87877c', roof: '#b9803f', wall: '#e8d5a5', fog: '#23433f', fog2: '#2e554f', road: '#c9a869', acc: '#ffb545', panel: '#142b28', panel2: '#1e3d38', ink: '#f3efdc' },
   },
   {
-    name: 'Bronze Age', unit: 'year', R: 15, water: .34, scale: 1.7, cost: 2.5, near: 4, folk: 7, sites: 88, limit: 40,
+    name: 'Bronze Age', unit: 'year', R: 15, water: .34, scale: 1.7, cost: 2.5, near: 4, folk: 7, sites: 88,
     stages: [['Town', 0], ['Tribe', 20], ['City-state', 32]], people: 160,
     rival: n => `the ${n} tribe`, party: ['Caravan', 'Warband'],
     b: { g: 'Terraced fields', m: 'Foundry', t: 'Market', w: 'Hill fort', l: 'Temple', town: "Founders' town", seat: 'The High Town' },
@@ -29,7 +29,7 @@ const AGES = [
     pal: { grass: '#c2b254', forest: '#7d9147', hill: '#c98f4e', mtn: '#a2795f', marsh: '#94a05c', water: '#2a9d96', dry: '#e2bd70', snow: '#efe6d2', tree: '#4d6b33', tree2: '#6f8638', trunk: '#5a3b22', rock: '#8d654c', roof: '#b04a2e', wall: '#f0d9ab', fog: '#4a2620', fog2: '#5f332a', road: '#ecd29a', acc: '#4fd6c4', panel: '#33190f', panel2: '#4a271a', ink: '#fbeed8' },
   },
   {
-    name: 'Iron Age', unit: 'decade', R: 16, water: .40, scale: 2.7, cost: 4.8, near: 5, folk: 8, sites: 92, limit: 42,
+    name: 'Iron Age', unit: 'decade', R: 16, water: .40, scale: 2.7, cost: 4.8, near: 5, folk: 8, sites: 92,
     stages: [['Chiefdom', 0], ['Kingdom', 24], ['High Kingdom', 42]], people: 5200,
     rival: n => `the Kingdom of ${n}`, party: ['Envoys', 'Host'],
     b: { g: 'Manor farms', m: 'Guild town', t: 'Fair', w: 'Castle', l: 'Abbey', town: 'Old city', seat: 'The Royal City' },
@@ -37,7 +37,7 @@ const AGES = [
     pal: { grass: '#7fa063', forest: '#41705a', hill: '#8f9070', mtn: '#74808c', marsh: '#66877a', water: '#33618f', dry: '#bfb489', snow: '#eef3f6', tree: '#234a42', tree2: '#356153', trunk: '#3d3430', rock: '#66727e', roof: '#a32f3c', wall: '#dcd8ce', fog: '#262c40', fog2: '#343b54', road: '#d9cdb0', acc: '#ff6b62', panel: '#1b2034', panel2: '#2a3150', ink: '#eef0f6' },
   },
   {
-    name: 'Age of Sail', unit: 'generation', R: 17, water: .535, scale: 4, cost: 8.5, near: 5, folk: 8, sites: 96, limit: 45,
+    name: 'Age of Sail', unit: 'generation', R: 17, water: .535, scale: 4, cost: 8.5, near: 5, folk: 8, sites: 96,
     stages: [['Crown', 0], ['Empire', 30], ['Nation', 52]], people: 610000,
     rival: n => `the Empire of ${n}`, party: ['Expedition', 'Armada'],
     b: { g: 'Breadbasket', m: 'Manufactory', t: 'Trading port', w: 'Star fort', l: 'Academy', town: 'Great city', seat: 'The Capital' },
@@ -45,6 +45,11 @@ const AGES = [
     pal: { grass: '#c9d08a', forest: '#8fb07a', hill: '#d9bf86', mtn: '#b39d88', marsh: '#a9bd91', water: '#1f6f8b', dry: '#ecd49a', snow: '#f8f6ee', tree: '#4c7a5a', tree2: '#6b9466', trunk: '#5b4a3a', rock: '#96816e', roof: '#c23b4a', wall: '#fff4dc', fog: '#0e3a4d', fog2: '#175068', road: '#a8654a', acc: '#ffd24a', panel: '#0b2d3d', panel2: '#154556', ink: '#f6f3e4' },
   },
 ];
+
+// How long every age lasts. Its trial comes when the last turn ends: pass it and the age turns, fail it and the story is over.
+const SPAN = 12;
+// What a people's first home gives each turn: food, goods, lore
+const SEAT = [6, 5, 3], CROWD = .8; // and how much dearer each new space is than the last
 
 const TERR = {
   grass: { name: 'Meadow', y: [2, 0, 0], c: 1 }, forest: { name: 'Forest', y: [1, 1, 0], c: 1.5 },
@@ -265,18 +270,18 @@ const EVENTS = [
 
 // One foreseeable trial per age. Two ways through; both visible from the start.
 const TRIAL = [
-  { at: 12, n: 'The Long Winter', x: 'The geese left a month early. The oldest have seen this once before.', a: ['Store 26 food', 'food', 26], b: ['Have 2 friends among the neighbours', 'friends', 2], good: { lore: 8, claimFree: 2 }, win: 'The snow reached the roofs and the fire never went out. Children born this spring are given longer names.', lose: 'The snow reached the roofs. Two hearths at the edge of the clearing did not see the thaw.', f: 'g' },
-  { at: 11, n: 'The Horde', x: 'Dust in the east, for nine days now.', a: ['Reach 22 might', 'might', 22], b: ['Hold 70 goods for tribute', 'goods', 70], good: { goods: 10, claimFree: 2 }, win: 'They looked at your walls, or your gifts, for a long time. Then they went around.', lose: 'They came through the outer fields in one morning. The outer fields are not yours any more.', f: 'w' },
-  { at: 11, n: 'The Grey Sickness', x: 'A port to the south has closed its gates from the inside.', a: ['Earn 34 lore a turn', 'loreInc', 34], b: ['Store 110 food for quarantine', 'food', 110], good: { lore: 12, claimFree: 2 }, win: 'The gates closed, the bread came over the walls in baskets, and the bells stayed quiet.', lose: 'For a year the bells did not stop. Some villages have only a name left.', f: 'l' },
-  { at: 12, n: 'The Great War', x: 'Every embassy in the city has its lamps lit tonight.', a: ['Reach 90 might', 'might', 90], b: ['Have 3 friendly powers', 'friends', 3], good: { goods: 14, moodAll: 1 }, win: 'It ended at a table, and the table was yours.', lose: 'It ended. The new borders were drawn by other people.', f: 'w' },
+  { n: 'The Long Winter', x: 'The geese left a month early. The oldest have seen this once before.', a: ['Store 70 food', 'food', 70], b: ['Have 2 friends among the neighbours', 'friends', 2], good: { lore: 8, claimFree: 2 }, win: 'The snow reached the roofs and the fire never went out. Children born this spring are given longer names.', lose: 'The snow reached the roofs. Two hearths at the edge of the clearing did not see the thaw.', f: 'g' },
+  { n: 'The Horde', x: 'Dust in the east, for nine days now.', a: ['Reach 30 might', 'might', 30], b: ['Hold 100 goods for tribute', 'goods', 100], good: { goods: 10, claimFree: 2 }, win: 'They looked at your walls, or your gifts, for a long time. Then they went around.', lose: 'They came through the outer fields in one morning. The outer fields are not yours any more.', f: 'w' },
+  { n: 'The Grey Sickness', x: 'A port to the south has closed its gates from the inside.', a: ['Earn 34 lore a turn', 'loreInc', 34], b: ['Store 380 food for quarantine', 'food', 380], good: { lore: 12, claimFree: 2 }, win: 'The gates closed, the bread came over the walls in baskets, and the bells stayed quiet.', lose: 'For a year the bells did not stop. Some villages have only a name left.', f: 'l' },
+  { n: 'The Great War', x: 'Every embassy in the city has its lamps lit tonight.', a: ['Reach 105 might', 'might', 105], b: ['Have 3 friendly powers', 'friends', 3], good: { goods: 14, moodAll: 1 }, win: 'It ended at a table, and the table was yours.', lose: 'It ended. The new borders were drawn by other people.', f: 'w' },
 ];
 
-// Milestones: what is counted, its name, how many, and how many more than you began the age with. Any three open the next age; in the last age any one of them is a destiny.
+// Objectives: what is counted, its name, how many, how many more than you began the age with, and what meeting it brings. None is needed. In the last age they name the ending.
 const GOALS = [
-  [['know', 'Explore 130 spaces', 130], ['hold', 'Hold 22 spaces', 22], ['cards', 'Make 5 discoveries', 5], ['dealt', 'Settle matters with 3 neighbours', 3], ['whole', 'Hold 2 whole regions of 7 spaces', 2]],
-  [['know', 'Explore 200 spaces', 200], ['hold', 'Hold 36 spaces', 36], ['cards', 'Make 6 discoveries', 6], ['routes', 'Trade with, or rule, 3 neighbours', 3], ['might', 'Reach 45 might', 45]],
-  [['know', 'Explore 260 spaces', 260], ['hold', 'Hold 50 spaces', 50], ['cards', 'Make 7 discoveries', 7], ['sworn', 'Bring 2 kingdoms under your crown', 2], ['marks', 'Hold {n} named places', 6, 3]],
-  [['sworn', 'Dominion: bring 4 empires under your flag', 4], ['tradeInc', 'Commerce: earn 340 goods a turn from trade', 340], ['cards', 'Enlightenment: make 11 discoveries', 11], ['allies', 'Concord: 5 powers as full allies with a trade route', 5], ['hold', 'Commonwealth: hold 100 spaces', 100]],
+  [['know', 'Explore 170 spaces', 170, 0, { perm: { sight: 1 } }], ['hold', 'Hold 20 spaces', 20, 0, { perm: { gY: 1 } }], ['cards', 'Make 3 discoveries', 3, 0, { perm: { lY: 1 } }], ['dealt', 'Settle matters with 2 neighbours', 2, 0, { perm: { route: 1 } }], ['whole', 'Hold a whole region of 7 spaces', 1, 0, { perm: { mY: 1 } }]],
+  [['know', 'Explore 260 spaces', 260, 0, { perm: { claim: -10 } }], ['hold', 'Hold 32 spaces', 32, 0, { perm: { gY: 1 } }], ['cards', 'Make 5 discoveries', 5, 0, { perm: { lY: 1 } }], ['routes', 'Trade with, or rule, 2 neighbours', 2, 0, { perm: { route: 2 } }], ['might', 'Reach 35 might', 35, 0, { perm: { might: 4 } }]],
+  [['know', 'Explore 330 spaces', 330, 0, { perm: { mv: 1 } }], ['hold', 'Hold 42 spaces', 42, 0, { perm: { mY: 1 } }], ['cards', 'Make 5 discoveries', 5, 0, { perm: { lY: 1 } }], ['sworn', 'Bring a kingdom under your crown', 1, 0, { perm: { might: 8 } }], ['marks', 'Hold {n} named places', 5, 2, { perm: { tY: 1 } }]],
+  [['sworn', 'Dominion: bring 2 empires under your flag', 2, 0, { might: 15 }], ['tradeInc', 'Commerce: earn 160 goods a turn from trade', 160, 0, { goods: 25 }], ['cards', 'Enlightenment: make 6 discoveries', 6, 0, { food: 25 }], ['allies', 'Concord: 3 powers as full allies with a trade route', 3, 0, { moodAll: 2 }], ['hold', 'Commonwealth: hold 60 spaces', 60, 0, { goods: 25 }]],
 ];
 const DEST = {
   sworn: ['Dominion', 'No border on the chart is drawn without your ink.'],
@@ -285,6 +290,7 @@ const DEST = {
   allies: ['Concord', 'Four flags fly beside yours, and none of them is lower.'],
   hold: ['Commonwealth', 'From the first fire to the last lighthouse, it is one country.'],
   time: ['The long evening', 'Others will write the next chapter. They will need your maps to do it.'],
+  fall: ['The fire goes out', 'Somebody else will find the hearthstones, a long time from now, and wonder who sat here.'],
 };
 
 // People you can meet on the road. str: share of their people's strength, loot: goods for robbing them.
