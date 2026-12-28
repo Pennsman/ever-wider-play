@@ -755,7 +755,7 @@ function turnAge(G) {
     if (c.t === 'water' && c.b && c.b !== 't') c.t = 'grass';
     if (o.whole) c.whole = 1; if (o.work !== undefined) { c.relic = { i: o.work }; works.push({ i: o.work, k: pk }); }
     if (o.sea && (o.pair === 'mt' || o.b === 't')) sea++;
-    if (o.own && !o.seat && (o.b || o.whole)) led.push({ k: pk, f: o.b === 'town' ? 'town' : o.b, w: (o.tier || 0) * 2 + (o.pair ? 1 : 0) + (o.whole ? 1 : 0) + (o.folk ? 3 : 0), from: o.parts && o.parts.length ? o.parts.join(', ') : `${o.held} spaces`, to: title(o, nextAge), why: o.b === 'town' ? 'A bit of everything, so everyone came' : o.pair ? Cap(PAIR[o.pair][1]) : o.whole ? 'All seven held, so it yields more' : '', tier: o.tier, whole: o.whole });
+    if (o.own && !o.seat && (o.b || o.whole)) led.push({ k: pk, f: o.b === 'town' ? 'town' : o.b, w: (o.tier || 0) * 2 + (o.pair ? 1 : 0) + (o.whole ? 1 : 0) + (o.folk ? 3 : 0), from: o.parts && o.parts.length ? o.parts.join(', ') : `${o.held} spaces`, to: title(o, nextAge), why: o.b === 'town' ? 'A bit of everything, so everyone came' : o.pair ? Cap(PAIR[o.pair][1]) : o.whole ? 'Whole region: higher yield' : '', tier: o.tier, whole: o.whole });
   }
   led.sort((a, b) => b.w - a.w);
 
