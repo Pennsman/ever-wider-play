@@ -34,8 +34,7 @@ const FX = (() => {
   const burst = col => spr('b' + col, 512, 512, c => { const R = seeded('burst'); c.translate(256, 256); for (let i = 0; i < 26; i++) { const g = i / 26 * TAU + R() * .16, w = .035 + R() * .06, r = 170 + R() * 86, L = c.createRadialGradient(0, 0, 10, 0, 0, r); L.addColorStop(0, alpha(col, .5)); L.addColorStop(1, alpha(col, 0)); c.fillStyle = L; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(g - w) * r, Math.sin(g - w) * r); c.lineTo(Math.cos(g + w) * r, Math.sin(g + w) * r); c.fill(); } });
   // Morning gold from the upper left, evening blue to the lower right. Painted tiny and stretched over the screen.
   const wash = cold => spr('w' + cold, 96, 96, c => { const a = c.createRadialGradient(4, 0, 4, 4, 0, 92); a.addColorStop(0, cold ? 'rgba(226,240,255,.34)' : 'rgba(255,206,128,.24)'); a.addColorStop(.45, cold ? 'rgba(214,232,255,.11)' : 'rgba(255,196,110,.08)'); a.addColorStop(1, 'rgba(255,190,110,0)'); c.fillStyle = a; c.fillRect(0, 0, 96, 96); const b = c.createRadialGradient(18, 12, 62, 18, 12, 122); b.addColorStop(0, 'rgba(38,34,96,0)'); b.addColorStop(1, 'rgba(38,34,96,.4)'); c.fillStyle = b; c.fillRect(0, 0, 96, 96); });
-  const sunlit = cold => spr('l' + cold, 96, 96, c => { const a = c.createRadialGradient(4, 0, 4, 4, 0, 110); a.addColorStop(0, cold ? 'rgba(236,246,255,.8)' : 'rgba(255,226,150,.95)'); a.addColorStop(.5, cold ? 'rgba(226,238,255,.35)' : 'rgba(255,208,128,.55)'); a.addColorStop(1, 'rgba(255,200,120,0)'); c.fillStyle = a; c.fillRect(0, 0, 96, 96); const b = c.createRadialGradient(16, 10, 58, 16, 10, 124); b.addColorStop(0, 'rgba(44,34,120,0)'); b.addColorStop(1, 'rgba(44,34,120,.78)'); c.fillStyle = b; c.fillRect(0, 0, 96, 96); });
-  const sun = (c, W, H, cold) => { c.globalCompositeOperation = 'soft-light'; c.drawImage(sunlit(cold ? 1 : 0), 0, 0, W, H); c.globalCompositeOperation = 'source-over'; };
+  const sun = (c, W, H, cold) => { c.drawImage(wash(cold ? 1 : 0), 0, 0, W, H); };
   const rays = () => spr('rays', 256, 256, c => { const R = seeded('rays', 4); c.translate(-20, -26); for (let i = 0; i < 6; i++) { const g = .34 + i * .19 + R() * .07, w = .03 + R() * .05, L = c.createRadialGradient(0, 0, 30, 0, 0, 310); L.addColorStop(0, 'rgba(255,232,176,.26)'); L.addColorStop(.5, 'rgba(255,226,160,.13)'); L.addColorStop(1, 'rgba(255,220,150,0)'); c.fillStyle = L; for (const m of [1, .8, .6, .4, .2]) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(g - w * m) * 340, Math.sin(g - w * m) * 340); c.lineTo(Math.cos(g + w * m) * 340, Math.sin(g + w * m) * 340); c.fill(); } } });
   const put = (c, s, x, y, w, h = w) => c.drawImage(s, x - w / 2, y - h / 2, w, h);
 
@@ -49,13 +48,18 @@ const FX = (() => {
   }
   const wrapAll = (V, pw, ph, mx, my, t, vx, vy, n, f) => { const x0 = V.x - V.w - mx, x1 = V.x + V.w + mx, y0 = V.y - V.h - my, y1 = V.y + V.h + my; for (let i = 0; i < n; i++) { const X = hash('sky', i) * pw + t * vx, Y = ((i + hash('sky', i + 50) * .7) / n) * ph + t * vy; for (let x = X + Math.floor((x0 - X) / pw + 1) * pw; x < x1; x += pw) for (let y = Y + Math.floor((y0 - Y) / ph + 1) * ph; y < y1; y += ph) f(x, y, i); } };
 
+  // Clouds, mist and light are soft and very large, and painting them full size was most of the work of a frame.
+  // They are gathered on a small sheet, a quarter of the size each way, and laid over the picture once.
+  const SHEET = {}, sheet = (n, W, H) => { const w = Math.max(8, Math.ceil(W / 4)), h = Math.max(8, Math.ceil(H / 4)), c = SHEET[n] || (SHEET[n] = document.createElement('canvas').getContext('2d')); if (c.canvas.width !== w || c.canvas.height !== h) { c.canvas.width = w; c.canvas.height = h; } c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.clearRect(0, 0, w, h); return c; };
   // Under the people: mist at the edge of what is known, sun on water, and the shadows of clouds
   function ground(c, G, map, t, V) {
     if (still) t = 40000; const L = map.fx || (map.fx = scan(G)), base = c.globalAlpha, P = palOf(G.age), inV = (x, y, m) => x > V.x - V.w - m && x < V.x + V.w + m && y > V.y - V.h - m && y < V.y + V.h + m;
     const fog = puff(mix(P.fog, '#ffffff', .16)); let i = 0;
-    for (const [x, y, h] of L.edge) if (inV(x, y, 110)) { const g = h * TAU + t / 9000, m = 150 + Math.sin(t / 3800 + h * 9) * 22; c.globalAlpha = base * (.42 + Math.sin(t / 5200 + h * 20) * .13); put(c, fog, x + Math.cos(g) * 13, y + Math.sin(g * 1.3) * 9, m * 1.2, m * .82); }
-    { const s = glint(); for (const [x, y, h] of L.water) if (inV(x, y, 40)) for (i = 0; i < 3; i++) { const T = t / 2600 + h * 7 + i * .37, n = Math.floor(T), u = (T - n) * 3.4; if (u > 1) continue; const q = Math.sin(u * Math.PI), z = 5 + q * 9; c.globalAlpha = base * q * .85; put(c, s, x + (hash('gl' + i, n + (h * 999 | 0)) - .5) * S * 1.35, y + (hash('gm' + i, n + (h * 999 | 0)) - .5) * S * 1.2, z * 1.25, z); } }
-    wrapAll(V, 2300, 1500, 420, 260, t, .011, .0036, 4, (x, y, i) => { c.globalAlpha = base * .27; put(c, gloom(i % 3), x, y, 760 + i * 60, 420 + i * 30); });
+    const s = sheet('low', V.w * 2 * V.z, V.h * 2 * V.z), sw = s.canvas.width / V.w / 2, sh = s.canvas.height / V.h / 2, flat = !c.getTransform().b, q = flat ? s : c, b1 = flat ? 1 : base; if (flat) s.setTransform(sw, 0, 0, sh, (V.w - V.x) * sw, (V.h - V.y) * sh); // a turning view is painted the long way
+    for (const [x, y, h] of L.edge) if (inV(x, y, 110)) { const g = h * TAU + t / 9000, m = 150 + Math.sin(t / 3800 + h * 9) * 22; q.globalAlpha = b1 * (.42 + Math.sin(t / 5200 + h * 20) * .13); put(q, fog, x + Math.cos(g) * 13, y + Math.sin(g * 1.3) * 9, m * 1.2, m * .82); }
+    wrapAll(V, 2300, 1500, 420, 260, t, .011, .0036, 4, (x, y, i) => { q.globalAlpha = b1 * .27; put(q, gloom(i % 3), x, y, 760 + i * 60, 420 + i * 30); });
+    c.globalAlpha = base; if (flat) c.drawImage(s.canvas, V.x - V.w, V.y - V.h, V.w * 2, V.h * 2);
+    if (V.z > .5) { const s = glint(); for (const [x, y, h] of L.water) if (inV(x, y, 40)) for (i = 0; i < 3; i++) { const T = t / 2600 + h * 7 + i * .37, n = Math.floor(T), u = (T - n) * 3.4; if (u > 1) continue; const q = Math.sin(u * Math.PI), z = 5 + q * 9; c.globalAlpha = base * q * .85; put(c, s, x + (hash('gl' + i, n + (h * 999 | 0)) - .5) * S * 1.35, y + (hash('gm' + i, n + (h * 999 | 0)) - .5) * S * 1.2, z * 1.25, z); } }
     c.globalAlpha = base;
   }
   // Over the people: leaves, embers, birds, high cloud and the light itself
@@ -68,9 +72,10 @@ const FX = (() => {
       flock(c, a, t, V);
     }
     c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    { // clouds sit nearer than the ground, so they slide a little faster, and keep to the rim of the view
-      const far = Math.max(0, Math.min(1, (1.5 - V.z) / .9)); if (far) wrapAll(V, 2300, 1500, 700, 420, tt, .011, .0036, 4, (x, y, i) => { const X = (x - V.x) * V.z * 1.16 + W / 2 - 90, Y = (y - V.y) * V.z * 1.16 + H / 2 - 120, d = Math.max(Math.abs(X / W - .5), Math.abs(Y / H - .5)) * 2, al = ez((d - .5) / .6) * (.34 + far * .4); if (al < .02) return; c.globalAlpha = base * al; put(c, cloud(i % 3), X, Y, (620 + i * 50) * V.z * 1.1, (340 + i * 26) * V.z * 1.1); });
-      c.globalAlpha = base; sun(c, W, H, cold); if (!cold) { c.globalAlpha = base * (.15 + Math.sin(tt / 5300) * .04) * (.3 + .7 * Math.min(1, L.n / 90)); c.globalCompositeOperation = 'lighter'; const r = Math.max(W, H * 1.1) * .95; c.drawImage(rays(), 0, 0, r, r); c.globalCompositeOperation = 'source-over'; }
+    { const s = sheet('high', W, H), k = s.canvas.width / W, l = s.canvas.height / H; s.setTransform(k, 0, 0, l, 0, 0); // clouds sit nearer than the ground, so they slide a little faster, and keep to the rim of the view
+      const far = Math.max(0, Math.min(1, (1.5 - V.z) / .9)); if (far) wrapAll(V, 2300, 1500, 700, 420, tt, .011, .0036, 4, (x, y, i) => { const X = (x - V.x) * V.z * 1.16 + W / 2 - 90, Y = (y - V.y) * V.z * 1.16 + H / 2 - 120, d = Math.max(Math.abs(X / W - .5), Math.abs(Y / H - .5)) * 2, al = ez((d - .5) / .6) * (.34 + far * .4); if (al < .02) return; s.globalAlpha = al; put(s, cloud(i % 3), X, Y, (620 + i * 50) * V.z * 1.1, (340 + i * 26) * V.z * 1.1); });
+      s.globalAlpha = .82; sun(s, W, H, cold); if (!cold) { s.globalAlpha = (.12 + Math.sin(tt / 5300) * .04) * (.3 + .7 * Math.min(1, L.n / 90)); s.globalCompositeOperation = 'lighter'; const r = Math.max(W, H * 1.1) * .95; s.drawImage(rays(), 0, 0, r, r); s.globalCompositeOperation = 'source-over'; }
+      c.globalAlpha = base; c.drawImage(s.canvas, 0, 0, W, H);
     }
     if (!still) motes(c, a, t, V, W, H, base, cold); c.restore(); c.globalAlpha = base;
   }

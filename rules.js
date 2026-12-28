@@ -206,7 +206,10 @@ function addParty(G, kind, k = '0,0', name, u) {
   const [q, r] = UK(roomBy(G, k)), p = { id: G.uid++, kind, q, r, hp: 3, name: name || hero(G), steps: 0 }; if (u !== undefined && u !== null) { p.u = u; } if (has1(G, 'whole')) p.tough = 1; p.hp = maxHp(p);
   p.mv = maxMv(G, p); G.parties.push(p); reveal(G, q, r, 1); return p;
 }
-const maxMv = (G, p) => 3 + mod(G, 'mv') + (p.kind === 'war' ? mod(G, 'wmv') - 1 : 0) + (G.age > 2 ? 1 : 0) - (p.way ? 1 : 0) + (skill(p).mv || 0);
+// Speed: what an age teaches is forgotten when it ends, and all of it together never adds more than SPEED. A unit's own horses come on top.
+const SPEED = 2, haste = (G, k) => (G.mods[k] || 0) + (G.pm && G.pm[k] || 0), swift = (G, p) => Math.min(SPEED, haste(G, 'mv') + (p.kind === 'war' ? haste(G, 'wmv') : 0));
+function quicken(G, f) { const was = G.parties.map(p => [p, maxMv(G, p)]); f(); for (const [p, m] of was) if (G.parties.includes(p)) p.mv += Math.max(0, maxMv(G, p) - m); }
+const maxMv = (G, p) => 3 + swift(G, p) - (p.kind === 'war' ? 1 : 0) + (G.age > 2 ? 1 : 0) - (p.way ? 1 : 0) + (skill(p).mv || 0);
 const might = G => Math.round(mod(G, 'might') + G.lvl.w * 2 * sc(G) + mine(G).reduce((s, c) => s + cellY(G, c)[3], 0));
 // Unique units. p.u is the discovery that taught them; the one from the age before still serves, with half its extra strength.
 const skill = p => p.u === undefined ? {} : CARDS[p.u].p, maxHp = p => 3 + (skill(p).hp || 0) + (p.tough || 0) + (p.drill || 0);
@@ -265,9 +268,10 @@ const terY = (G, c, all) => isSea(G, c, all) ? [1, 1, 0] : TERR[c.t].y;
 const isDock = c => c.b === 't' && c.t === 'water';
 // A dock works every building beside it: that building's kind of yield, 1 for each rank of either beyond the first of the two
 const worked = (G, c) => c.q === undefined ? [] : nbs(K(c.q, c.r)).map(k => at(G, k)).filter(n => n && n.b && n.own === c.own && !isDock(n));
-function dockY(G, c, tier) { const y = [0, 0, 0, 0]; for (const n of worked(G, c)) y[MAIN[n.b] ?? 1] += (n.tier || 1) + tier - 1; return y; }
+const brings = b => b === 't' ? [1, 2] : [MAIN[b] ?? 1]; // which yields a building hands to a dock: trade deals in two
+function dockY(G, c, tier) { const y = [0, 0, 0, 0]; for (const n of worked(G, c)) for (const j of brings(n.b)) y[j] += (n.tier || 1) + tier - 1; return y; }
 function dockAdds(G, c, f) { // what docks next door would gain if f went up a rank here: [food, goods, lore, might]
-  const y = [0, 0, 0, 0]; if (c.t !== 'water') for (const k of nbs(K(c.q, c.r))) { const n = at(G, k); if (n && isDock(n) && n.own === c.own) y[MAIN[f] ?? 1] += c.b ? 1 : n.tier; } return y;
+  const y = [0, 0, 0, 0]; if (c.t !== 'water') for (const k of nbs(K(c.q, c.r))) { const n = at(G, k); if (n && isDock(n) && n.own === c.own) for (const j of brings(f)) y[j] += c.b ? 1 : n.tier; } return y;
 }
 function fit(G, c, f) { // reasons a building belongs here
   const k = K(c.q, c.r), N = nbs(k).map(x => at(G, x)).filter(Boolean), o = [];
@@ -327,7 +331,7 @@ const isWinter = G => G.age === 0 && G.turn % 4 === 0;
 // ---- Costs ----
 const pct = v => Math.max(.35, 1 + v / 100);
 const claimCost = G => Math.round((5 + CROWD * Math.max(0, mine(G).length - G.held0)) * cs(G) * pct(mod(G, 'claim') - 6 * G.lvl.g));
-const NEWB = [1, 1.35, 1.8, 2.3, 2.8, 3.4], newCost = (a, n) => (7 + .7 * n) * NEWB[a], rankAdds = (a, f) => f === 'w' ? FORT[a] : RANKUP[a], upCost = (G, c) => PAYBACK * (isDock(c) ? Math.max(2, worked(G, c).length) : rankAdds(G.age, c.b)); // a new building gets dearer with each one you add. A higher rank never does
+const NEWB = [1, 1.35, 1.8, 2.3, 2.8, 3.4], newCost = (a, n) => (7 + .7 * n) * NEWB[a], rankAdds = (a, f) => f === 'w' ? FORT[a] : RANKUP[a], upCost = (G, c) => PAYBACK * (isDock(c) ? Math.max(2, worked(G, c).reduce((s, n) => s + brings(n.b).length, 0)) : rankAdds(G.age, c.b)); // a new building gets dearer with each one you add. A higher rank never does
 const buildCost = (G, c, f) => Math.round((c.b ? upCost(G, c) * (has1(G, 'kiln') ? .6 : 1) : newCost(G.age, G.built)) * pct(mod(G, 'build') - 6 * G.lvl.m));
 const recruitCost = (G, kind, u) => Math.round((kind === 'war' ? 11 : 9) * (u === undefined || u === null ? 1 : 1 + .1 * CARDS[u].r) * cs(G) * (1 + .3 * Math.max(0, G.parties.length + (G.raising || []).length - 2)) * pct(mod(G, 'crew') + (kind === 'war' ? mod(G, 'war') : 0)));
 const loreNeed = G => Math.round((10 + 6 * G.ageCards.length) * cs(G) * pct(-6 * G.lvl.l - (has1(G, 'dream') ? 10 : 0) + mod(G, 'learn')));
@@ -377,9 +381,9 @@ function stepCost(G, a, b) {
   if (G.road[EK(a, b)]) return .5;
   const c = at(G, b), w = G.trail[EK(a, b)] || 0;
   let v = TERR[c.t].c;
-  if (c.t === 'water') { const deep = isSea(G, c); if (!G.age && (!mod(G, 'boats') || deep && !has1(G, 'boats'))) return 99; v = has1(G, 'boats') ? .7 : deep ? G.age > 2 ? .7 : 2 : G.age > 2 || mod(G, 'boats') ? 1 : 1.5; if (G.perm.sea) v *= .8; }
+  if (c.t === 'water') { const deep = isSea(G, c); if (!G.age && (!mod(G, 'boats') || deep && !has1(G, 'boats'))) return 99; v = has1(G, 'boats') ? .7 : deep ? G.age > 2 ? .7 : 2 : G.age > 2 || mod(G, 'boats') ? 1 : 1.5; if (G.perm.sea) v = Math.max(.7, v * .8); }
   else if (has1(G, 'walk')) v = c.t === 'mtn' ? 1.5 : 1;
-  return w && has1(G, 'road') ? Math.min(v / 2, .75) : w >= 3 ? Math.min(v, .75) : v;
+  return w >= (has1(G, 'road') ? 1 : 3) ? Math.min(v, .75) : v;
 }
 const enterable = (G, k) => { const c = at(G, k); if (!c || G.bands.some(b => K(b.q, b.r) === k)) return false; if (typeof c.own === 'number') { const r = rival(G, c.own); return r.mood > -2 && !c.rseat; } return true; };
 function reach(G, p) {
@@ -531,11 +535,11 @@ function apply(G, e, f, ctx = {}) {
     else if (k === 'area') reveal(G, ctx.q, ctx.r, v);
     else if (k === 'ground') { const M = ctx.age ? G.mods : G.perm; for (const t in v) M['#' + t] = (M['#' + t] || 0) + v[t]; }
     else if (k === 'card') G.queue.push({ type: 'cards', free: 1 });
-    else if (k === 'perm') for (const j in v) G.perm[j] = (G.perm[j] || 0) + v[j];
+    else if (k === 'perm') for (const j in v) if (j === 'mv') apply(G, { mv: v[j] }); else G.perm[j] = (G.perm[j] || 0) + v[j];
     else if (k === 'fight') {
       const p = G.parties.find(p => p.id === ctx.p), P = p ? winP(force(G, p, K(p.q, p.r), 'site') * 1.15, v) : .4;
       if (rnd(G) < P) { say(G, 'They ran. You did not.', 'w'); apply(G, e.win, f, ctx); } else { say(G, 'It went badly', 'w'); if (p) hurt(G, p, 1); }
-    } else if (k !== 'win' && k !== 'lose') { G.mods[k] = (G.mods[k] || 0) + v; if (k === 'mv') G.parties.forEach(p => { p.mv += v; }); if (k === 'sight') G.parties.forEach(p => reveal(G, p.q, p.r, sightOf(G, p))); }
+    } else if (k !== 'win' && k !== 'lose') { quicken(G, () => G.mods[k] = (G.mods[k] || 0) + v); if (k === 'sight') G.parties.forEach(p => reveal(G, p.q, p.r, sightOf(G, p))); }
   }
   if (f) tally(G, f, ctx.small ? .35 : 1);
 }

@@ -99,7 +99,7 @@ const isWhole = l => l.every(c => c && c.own === 'p');
 const isDone = p => !!p && p.paid >= p.of;
 const projAt = (G, pk) => { const c = at(G, heart(pk)); return c && c.proj; };
 const working = (G, c) => c.own === 'p' && isDone(c.proj) && isWhole(regionOf(G, parentOf(K(c.q, c.r))));
-const standing = G => mine(G).flatMap(c => [...(working(G, c) ? [[c.proj.i, c]] : []), ...(c.relic ? [[c.relic.i, c]] : [])]);
+const standing = G => mine(G).flatMap(c => [...(working(G, c) ? [[c.proj.i, c]] : []), ...(c.relic ? [[c.relic.i, c, 1]] : [])]);
 const projY = (G, i) => PROJECTS[i].y.map(v => Math.round(v * sc(G)));
 const GROWS = { wstr: 1, maps: 1 }; // these keep pace when a work is carried into a bigger age
 const projE = (G, i) => { const P = PROJECTS[i], e = { ...P.e }; for (const k in e) if (GROWS[k]) e[k] = Math.round(e[k] * sc(G) / AGES[P.a].scale); return e; };
@@ -114,8 +114,8 @@ function musterAt(G) { // fighters gather at the newest barracks, or at home
   const l = standing(G).filter(([i]) => (PROJECTS[i].e || {}).rally).sort((a, b) => PROJECTS[b[0]].a - PROJECTS[a[0]].a)[0]; return l ? K(l[1].q, l[1].r) : '0,0';
 }
 function projSync(G) { // gather every standing effect in one place, for mod()
-  const m = {}; for (const [i] of standing(G)) { const e = projE(G, i); for (const k in e) m[k] = (m[k] || 0) + e[k]; }
-  const was = G.pm || {}, up = k => Math.max(0, (m[k] || 0) - (was[k] || 0)); G.pm = m; G.parties.forEach(p => { p.mv += up('mv') + (p.kind === 'war' ? up('wmv') : 0); });
+  const m = {}; for (const [i, , old] of standing(G)) { const e = projE(G, i); for (const k in e) if (!old || k !== 'mv' && k !== 'wmv') m[k] = (m[k] || 0) + e[k]; }
+  quicken(G, () => G.pm = m); // speed is not among what a relic keeps
   G.parties.forEach(p => { if (p.kind !== 'war') return; if (m.drill) { if (!p.drill) p.hp++; p.drill = 1; } else if (p.drill) { delete p.drill; p.hp = Math.min(p.hp, maxHp(p)); } });
 }
 const begun = (G, i) => cellsOf(G).some(c => c.proj && c.proj.i === i);
