@@ -206,8 +206,8 @@ function addParty(G, kind, k = '0,0', name, u) {
   const [q, r] = UK(roomBy(G, k)), p = { id: G.uid++, kind, q, r, hp: 3, name: name || hero(G), steps: 0 }; if (u !== undefined && u !== null) { p.u = u; } if (has1(G, 'whole')) p.tough = 1; p.hp = maxHp(p);
   p.mv = maxMv(G, p); G.parties.push(p); reveal(G, q, r, 1); return p;
 }
-// Speed: what an age teaches is forgotten when it ends, and all of it together never adds more than SPEED. A unit's own horses come on top.
-const SPEED = 2, haste = (G, k) => (G.mods[k] || 0) + (G.pm && G.pm[k] || 0), swift = (G, p) => Math.min(SPEED, haste(G, 'mv') + (p.kind === 'war' ? haste(G, 'wmv') : 0));
+// Speed: what an age teaches is forgotten when it ends. What a project adds lasts as long as the project stands. A unit's own horses come on top.
+const haste = (G, k) => (G.mods[k] || 0) + (G.pm && G.pm[k] || 0), swift = (G, p) => haste(G, 'mv') + (p.kind === 'war' ? haste(G, 'wmv') : 0);
 function quicken(G, f) { const was = G.parties.map(p => [p, maxMv(G, p)]); f(); for (const [p, m] of was) if (G.parties.includes(p)) p.mv += Math.max(0, maxMv(G, p) - m); }
 const maxMv = (G, p) => 3 + swift(G, p) - (p.kind === 'war' ? 1 : 0) + (G.age > 2 ? 1 : 0) - (p.way ? 1 : 0) + (skill(p).mv || 0);
 const might = G => Math.round(mod(G, 'might') + G.lvl.w * 2 * sc(G) + mine(G).reduce((s, c) => s + cellY(G, c)[3], 0));
@@ -331,7 +331,7 @@ const isWinter = G => G.age === 0 && G.turn % 4 === 0;
 // ---- Costs ----
 const pct = v => Math.max(.35, 1 + v / 100);
 const claimCost = G => Math.round((5 + CROWD * Math.max(0, mine(G).length - G.held0)) * cs(G) * pct(mod(G, 'claim') - 6 * G.lvl.g));
-const NEWB = [1, 1.35, 1.8, 2.3, 2.8, 3.4], newCost = (a, n) => (7 + .7 * n) * NEWB[a], rankAdds = (a, f) => f === 'w' ? FORT[a] : RANKUP[a], upCost = (G, c) => PAYBACK * (isDock(c) ? Math.max(2, worked(G, c).reduce((s, n) => s + brings(n.b).length, 0)) : rankAdds(G.age, c.b)); // a new building gets dearer with each one you add. A higher rank never does
+const NEWB = [1, 1.35, 1.8, 2.3, 2.8, 3.4], newCost = (a, n) => (7 + .7 * n) * NEWB[a], rankAdds = (a, f) => f === 'w' ? FORT[a] : RANKUP[a], upCost = (G, c) => PAYBACK * (isDock(c) ? Math.max(2, worked(G, c).length) : rankAdds(G.age, c.b)); // a new building gets dearer with each one you add. A higher rank never does
 const buildCost = (G, c, f) => Math.round((c.b ? upCost(G, c) * (has1(G, 'kiln') ? .6 : 1) : newCost(G.age, G.built)) * pct(mod(G, 'build') - 6 * G.lvl.m));
 const recruitCost = (G, kind, u) => Math.round((kind === 'war' ? 11 : 9) * (u === undefined || u === null ? 1 : 1 + .1 * CARDS[u].r) * cs(G) * (1 + .3 * Math.max(0, G.parties.length + (G.raising || []).length - 2)) * pct(mod(G, 'crew') + (kind === 'war' ? mod(G, 'war') : 0)));
 const loreNeed = G => Math.round((10 + 6 * G.ageCards.length) * cs(G) * pct(-6 * G.lvl.l - (has1(G, 'dream') ? 10 : 0) + mod(G, 'learn')));
@@ -580,12 +580,12 @@ function metric(G, m) {
     case 'food': case 'goods': return Math.floor(G.res[m]);
   }
 }
-const goals = G => GOALS[G.age].map(([m, x, n, more, r]) => { const v = metric(G, m), had = (G.done || []).includes(m); if (more && G.from && G.from[m] !== undefined) n = Math.max(n, G.from[m] + more); return { m, x: x.replace('{n}', n), n, v, r, ok: had || v >= n }; }); // none is needed. Each pays a bonus once, and stays done
+const goals = G => GOALS[G.age].map(([m, x, n, more, r]) => { const v = metric(G, m), had = (G.done || []).includes(m); if (more && G.from && G.from[m] !== undefined) n = Math.max(n, G.from[m] + more); return { m, x: x.replace('{n}', n), n, v, r, ok: had || v >= n }; }); // none is needed. Each pays a bonus once, when the next age begins, and stays done
 const goalsFrom = G => { G.from = {}; GOALS[G.age].forEach(([m, , , more]) => { if (more) G.from[m] = metric(G, m); }); }; // what an age hands you never finishes its goals for you
 const ageLen = G => G.len || SPAN, canTurnAge = G => G.age < LAST && !!G.ready && !G.over;
 function goalCheck(G) {
   if (G.over) return; projSync(G); corpsCheck(G); projTold(G);
-  G.done = G.done || []; for (const g of goals(G)) if (g.ok && !G.done.includes(g.m)) { G.done.push(g.m); apply(G, g.r, null); G.queue.push({ type: 'goal', m: g.m, x: g.x }); log(G, `Objective met: ${low(g.x)}.`); }
+  G.done = G.done || []; for (const g of goals(G)) if (g.ok && !G.done.includes(g.m)) { G.done.push(g.m); if (G.age < LAST) (G.owed = G.owed || []).push(g.m); else apply(G, g.r, null); G.queue.push({ type: 'goal', m: g.m, x: g.x, next: G.age < LAST ? 1 : 0 }); log(G, `Objective met: ${low(g.x)}.`); }
 }
 function stageCheck(G) {
   const S = AGES[G.age].stages, n = mine(G).length;
@@ -797,8 +797,9 @@ function turnAge(G) {
   if (ch.p === 'w' && nWar[1]) addParty(G, 'war', '0,0', line(nWar[1]), nWar[1].u);
   if (ch.p === 't') addParty(G, 'way'); if (ch.p === 'g') G.free.claim += 3; if (ch.p === 'm') G.free.build += 2; if (ch.p === 'l') G.queue.push({ type: 'cards' });
   if (has1(G, 'ghosts')) G.queue.push({ type: 'cards' });
+  const dues = GOALS[old.age].filter(g => (G.owed || []).includes(g[0])).map(g => ({ m: g[0], r: g[4] })); G.owed = []; dues.forEach(d => apply(G, d.r, null)); // what the last age's objectives earned
   G.stage = 0; stageCheckQuiet(G); goalsFrom(G);
-  return { led, works, lost: lostL, road: roadL, ch, trad, folk: folkL, sea, from: { held: Object.values(old.cells).filter(c => c.own === 'p').length, know: Object.values(old.cells).filter(c => c.seen).length }, to: { held: G.held0, know: Object.values(core).filter(c => c.seen).length } };
+  return { led, works, dues, lost: lostL, road: roadL, ch, trad, folk: folkL, sea, from: { held: Object.values(old.cells).filter(c => c.own === 'p').length, know: Object.values(old.cells).filter(c => c.seen).length }, to: { held: G.held0, know: Object.values(core).filter(c => c.seen).length } };
 }
 function stageCheckQuiet(G) { const S = AGES[G.age].stages, n = mine(G).length; while (G.stage < 2 && n >= S[G.stage + 1][1]) G.stage++; }
 function contactText(G, r) {
