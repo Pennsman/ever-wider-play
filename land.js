@@ -45,7 +45,8 @@ function landscape(c, L, P, a, G) {
   const { wet, land, all } = G, D = L.loops(land), sand = lit(P.dry, .25);
   if (wet.size) {
     trace(c, L.loops(wet)); c.fillStyle = c.strokeStyle = brush(c, a, 'water', P); c.lineWidth = 3; c.fill(); c.stroke(); c.save(); c.clip();
-    for (const k of wet) { const [x, y] = pxk(k), deep = nbs(k).every(n => wet.has(n) || !all.has(n)); if (deep) blob(c, dim(shade(P.water, -.35), .2), x, y, S * 1.9, S * 1.7, .62); }
+    const deeps = [...wet].filter(k => nbs(k).every(n => wet.has(n) || !all.has(n))); for (const k of deeps) { const [x, y] = pxk(k); blob(c, dim(shade(P.water, -.45), .2), x, y, S * 1.9, S * 1.7, .8); } if (a < 5) for (const k of deeps) { const [x, y] = pxk(k); // the high seas: darker, with a swell on them
+      c.strokeStyle = alpha(mix(P.water, '#d8f4f2', .6), .62); c.lineWidth = 2; c.lineCap = 'round'; for (let i = 0; i < 3; i++) { const X = x + (hash(k, 300 + i) - .5) * S * 1.1 - 9, Y = y + (i - 1) * S * .5 + (hash(k, 310 + i) - .5) * 9; c.beginPath(); c.moveTo(X, Y); c.quadraticCurveTo(X + 4.5, Y - 6, X + 9, Y); c.quadraticCurveTo(X + 13.5, Y - 6, X + 18, Y); c.stroke(); } }
     trace(c, D); for (const [w, col, al] of [[98, .26, .18], [74, .38, .2], [53, .52, .24], [35, .68, .28], [21, .9, .36]].map(([w, k, al]) => [w, mix(P.water, a === 5 ? '#8f8aff' : '#8fe6cb', k), al])) { c.strokeStyle = alpha(col, al); c.lineWidth = w; c.stroke(); }
     trace(c, D.map(l => inset(l, -15))); c.strokeStyle = 'rgba(255,255,255,.26)'; c.lineWidth = 1.2; c.setLineDash([16, 9, 5, 12]); c.stroke(); trace(c, D.map(l => inset(l, -10))); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1.5; c.setLineDash([26, 6, 11, 5]); c.stroke(); c.setLineDash([]);
     c.translate(1, 3); trace(c, D); c.strokeStyle = 'rgba(255,255,255,.72)'; c.lineWidth = 13.5; c.stroke(); c.strokeStyle = dim(sand, .22); c.lineWidth = 11; c.stroke(); c.strokeStyle = sand; c.lineWidth = 8.4; c.stroke(); c.restore();

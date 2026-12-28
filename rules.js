@@ -257,12 +257,24 @@ const sightOf = (G, p) => 1 + mod(G, 'sight') + (['hill', 'mtn'].includes(at(G, 
 
 // ---- Yields ----
 const hasPath = (G, k) => nbs(k).some(n => G.road[EK(k, n)] || (G.trail[EK(k, n)] || 0) >= 2);
+// Water with land beside it is coast; the rest is high seas. Players only go by the land they know of (all = 1 asks the map itself).
+const coastal = (G, k, all) => nbs(k).some(n => { const e = at(G, n); return e && e.t !== 'water' && (all || e.seen); });
+const isSea = (G, c, all) => c.t === 'water' && c.q !== undefined && !coastal(G, K(c.q, c.r), all);
+const groundName = (G, c) => c.t === 'water' ? SEAS(G.age)[isSea(G, c) ? 1 : 0] : terName(G.age, c.t);
+const terY = (G, c, all) => isSea(G, c, all) ? [1, 1, 0] : TERR[c.t].y;
+const isDock = c => c.b === 't' && c.t === 'water';
+// A dock works every building beside it: that building's kind of yield, 1 for each rank of either beyond the first of the two
+const worked = (G, c) => c.q === undefined ? [] : nbs(K(c.q, c.r)).map(k => at(G, k)).filter(n => n && n.b && n.own === c.own && !isDock(n));
+function dockY(G, c, tier) { const y = [0, 0, 0, 0]; for (const n of worked(G, c)) y[MAIN[n.b] ?? 1] += (n.tier || 1) + tier - 1; return y; }
+function dockAdds(G, c, f) { // what docks next door would gain if f went up a rank here: [food, goods, lore, might]
+  const y = [0, 0, 0, 0]; if (c.t !== 'water') for (const k of nbs(K(c.q, c.r))) { const n = at(G, k); if (n && isDock(n) && n.own === c.own) y[MAIN[f] ?? 1] += c.b ? 1 : n.tier; } return y;
+}
 function fit(G, c, f) { // reasons a building belongs here
   const k = K(c.q, c.r), N = nbs(k).map(x => at(G, x)).filter(Boolean), o = [];
   const wat = N.some(n => n.t === 'water');
   if (f === 'g') { if (['grass', 'marsh'].includes(c.t)) o.push('good soil'); if (wat) o.push('near water'); }
   if (f === 'm') { if (['hill', 'forest', 'mtn'].includes(c.t)) o.push('raw material here'); if (N.some(n => n.own === 'p' && n.b === 'm')) o.push('beside other makers'); }
-  if (f === 't') { if (wat || c.t === 'water') o.push('on the water'); if (hasPath(G, k)) o.push('on a worn path'); }
+  if (f === 't' && c.t !== 'water') { if (wat || c.t === 'water') o.push('on the water'); if (hasPath(G, k)) o.push('on a worn path'); }
   if (f === 'w') { if (['hill', 'mtn'].includes(c.t)) o.push('high ground'); if (N.some(n => typeof n.own === 'number')) o.push('on the border'); }
   if (f === 'l') { if (c.mark || N.some(n => n.mark && n.seen)) o.push('near a named place'); if (N.some(n => n.t === 'mtn')) o.push('under a mountain'); }
   if (has1(G, 'river') && (wat || c.t === 'water')) o.push('the river’s bargain');
@@ -270,12 +282,12 @@ function fit(G, c, f) { // reasons a building belongs here
   return o;
 }
 function bY(G, c, f, tier) { // yield of a building alone: [food, goods, lore, might]
-  const y = [0, 0, 0, 0], extra = fit(G, c, f).length + mod(G, f + 'Y') + G.trad[f];
-  if (f === 'g') y[0] = 2 * tier + 1 + extra;
-  if (f === 'm') y[1] = 2 * tier + extra;
-  if (f === 't') { y[1] = tier + extra; y[2] = tier; }
-  if (f === 'w') y[3] = 2 * tier + 1 + extra;
-  if (f === 'l') y[2] = 2 * tier + extra;
+  const y = [0, 0, 0, 0], extra = fit(G, c, f).length + mod(G, f + 'Y') + G.trad[f], s = rankAdds(G.age, f) * tier;
+  if (f === 'g') y[0] = s + 1 + extra;
+  if (f === 'm') y[1] = s + extra;
+  if (f === 't') { if (c.t === 'water') { dockY(G, c, tier).forEach((v, i) => y[i] = v); y[1] += extra; } else { y[1] = Math.ceil(RANKUP[G.age] / 2) * tier + extra; y[2] = Math.floor(RANKUP[G.age] / 2) * tier; } }
+  if (f === 'w') y[3] = s + 1 + extra;
+  if (f === 'l') y[2] = s + extra;
   if (f === 'town') for (let i = 0; i < 4; i++) y[i] = tier + 1 + (G.age > 1 ? 1 : 0);
   if (f === 'seat') { y[0] = SEAT[0] + G.stage * 2 + G.age * 3; y[1] = SEAT[1] + G.stage + G.age * 2; y[2] = SEAT[2] + G.stage + G.age; y[3] = 1 + G.stage + G.age * 2; }
   if (MAIN[f] !== undefined && tier) for (let j = 0; j < 4; j++) y[j] += mod(G, f + '>' + j); // what finished projects add
@@ -284,7 +296,7 @@ function bY(G, c, f, tier) { // yield of a building alone: [food, goods, lore, m
 }
 const MAIN = { g: 0, m: 1, t: 1, w: 3, l: 2 };
 function cellY(G, c) {
-  const y = [...TERR[c.t].y, 0]; y[0] -= 1; for (let j = 0; j < 4; j++) y[j] += mod(G, '@' + c.t + '>' + j);
+  const y = [...terY(G, c), 0]; y[0] -= 1; for (let j = 0; j < 4; j++) y[j] += mod(G, '@' + c.t + '>' + j);
   if (c.b) bY(G, c, c.b, c.tier).forEach((v, i) => y[i] += v);
   if (c.pair) for (const f of c.pair) y[MAIN[f]] += 2;
   if (c.whole) y[c.b && MAIN[c.b] !== undefined ? MAIN[c.b] : 0] += 2;
@@ -315,7 +327,8 @@ const isWinter = G => G.age === 0 && G.turn % 4 === 0;
 // ---- Costs ----
 const pct = v => Math.max(.35, 1 + v / 100);
 const claimCost = G => Math.round((5 + CROWD * Math.max(0, mine(G).length - G.held0)) * cs(G) * pct(mod(G, 'claim') - 6 * G.lvl.g));
-const buildCost = (G, c, f) => Math.round((6 + .6 * G.built) * cs(G) * (c.b ? (1.3 + .7 * c.tier) * (has1(G, 'kiln') ? .6 : 1) : 1) * pct(mod(G, 'build') - 6 * G.lvl.m));
+const NEWB = [1, 1.35, 1.8, 2.3, 2.8, 3.4], newCost = (a, n) => (7 + .7 * n) * NEWB[a], rankAdds = (a, f) => f === 'w' ? FORT[a] : RANKUP[a], upCost = (G, c) => PAYBACK * (isDock(c) ? Math.max(2, worked(G, c).length) : rankAdds(G.age, c.b)); // a new building gets dearer with each one you add. A higher rank never does
+const buildCost = (G, c, f) => Math.round((c.b ? upCost(G, c) * (has1(G, 'kiln') ? .6 : 1) : newCost(G.age, G.built)) * pct(mod(G, 'build') - 6 * G.lvl.m));
 const recruitCost = (G, kind, u) => Math.round((kind === 'war' ? 11 : 9) * (u === undefined || u === null ? 1 : 1 + .1 * CARDS[u].r) * cs(G) * (1 + .3 * Math.max(0, G.parties.length + (G.raising || []).length - 2)) * pct(mod(G, 'crew') + (kind === 'war' ? mod(G, 'war') : 0)));
 const loreNeed = G => Math.round((10 + 6 * G.ageCards.length) * cs(G) * pct(-6 * G.lvl.l - (has1(G, 'dream') ? 10 : 0) + mod(G, 'learn')));
 
@@ -335,7 +348,7 @@ function claim(G, k) {
 }
 function canBuild(G, c, f) {
   if (!c || c.own !== 'p' || c.b === 'seat' || c.b === 'town' || c.wip) return false;
-  if (c.t === 'water' && f !== 't') return false;
+  if (c.t === 'water' && (f !== 't' || isSea(G, c))) return false; // docks, and only where there is a shore
   if (c.b && c.b !== f) return false;
   return !c.b || c.tier < 3;
 }
@@ -343,7 +356,7 @@ function build(G, k, f) {
   const c = at(G, k); if (!canBuild(G, c, f)) return false;
   const cost = buildCost(G, c, f);
   if (G.free.build > 0 && !c.b) G.free.build--; else if (G.res.goods >= cost) G.res.goods -= cost; else return false;
-  c.wip = c.b ? { f, up: 1 } : { f }; G.built++; return true; // paid for now, standing when the next turn starts
+  if (c.b) c.wip = { f, up: 1 }; else { c.wip = { f }; G.built++; } return true; // paid for now, standing when the next turn starts
 }
 function finishWork(G) { // what was paid for last turn: buildings stand, new parties are ready to walk
   for (const c of cellsOf(G)) if (c.wip && !(c.wip.by && c.wip.by === c.own)) { // neighbours finish their own, see folkTurn
@@ -364,7 +377,7 @@ function stepCost(G, a, b) {
   if (G.road[EK(a, b)]) return .5;
   const c = at(G, b), w = G.trail[EK(a, b)] || 0;
   let v = TERR[c.t].c;
-  if (c.t === 'water') { if (!G.age && !mod(G, 'boats')) return 99; v = has1(G, 'boats') ? .7 : G.age > 2 ? .8 : mod(G, 'boats') ? 1 : 1.6; if (G.perm.sea) v *= .8; }
+  if (c.t === 'water') { const deep = isSea(G, c); if (!G.age && (!mod(G, 'boats') || deep && !has1(G, 'boats'))) return 99; v = has1(G, 'boats') ? .7 : deep ? G.age > 2 ? .7 : 2 : G.age > 2 || mod(G, 'boats') ? 1 : 1.5; if (G.perm.sea) v *= .8; }
   else if (has1(G, 'walk')) v = c.t === 'mtn' ? 1.5 : 1;
   return w && has1(G, 'road') ? Math.min(v / 2, .75) : w >= 3 ? Math.min(v, .75) : v;
 }
@@ -427,7 +440,7 @@ function exploreMove(G, p) { // walk toward the nearest unknown or unclaimed fin
     const c = at(G, k); let v = 0;
     if (c.site && c.seen) v += 9;
     for (const n of nbs(k)) { const d = at(G, n); if (d && !d.seen && dist(d.q, d.r) <= G.R) v += 1.2; }
-    if (!v) { let m = 99; goals = goals || cellsOf(G).filter(e => dist(e.q, e.r) <= G.R && !(e.t === 'water' && !G.age && !mod(G, 'boats')) && (e.seen ? e.site : nbs(K(e.q, e.r)).some(n => at(G, n) && at(G, n).seen))); for (const e of goals) m = Math.min(m, dist(c.q, c.r, e.q, e.r)); if (m === 99) continue; v = -m; }
+    if (!v) { let m = 99; goals = goals || cellsOf(G).filter(e => dist(e.q, e.r) <= G.R && !(e.t === 'water' && !G.age && (!mod(G, 'boats') || !has1(G, 'boats') && isSea(G, e, 1))) && (e.seen ? e.site : nbs(K(e.q, e.r)).some(n => at(G, n) && at(G, n).seen))); for (const e of goals) m = Math.min(m, dist(c.q, c.r, e.q, e.r)); if (m === 99) continue; v = -m; }
     v += rnd(G) * .5; if (v > bv) { bv = v; best = k; }
   }
   return best ? movePartyTo(G, p, best) : null;
@@ -608,7 +621,7 @@ function endTurn(G) {
   if (has1(G, 'house') && G.turn % 5 === 0) { G.free.build++; say(G, 'The hammering again: one new building is free', 'm'); }
   G.bands.slice().forEach(b => bandMove(G, b)); G.bands.slice().forEach(b => G.bands.includes(b) && bandMove(G, b));
 
-  farTurn(G);
+  farTurn(G); seaTurn(G);
 
   if (G.turn >= ageLen(G)) { finishWork(G); goalCheck(G); return judge(G); }
   G.turn++; finishWork(G);
@@ -616,6 +629,13 @@ function endTurn(G) {
   G.parties.forEach(p => { p.mv = maxMv(G, p); if ((skill(p).heal || has1(G, 'whole') || mod(G, 'heal') || at(G, K(p.q, p.r)).own === 'p') && p.hp < maxHp(p)) p.hp++; });
   while (G.res.lore >= loreNeed(G) && G.ageCards.length + G.queue.filter(q => q.type === 'cards').length < CARDS.filter(c => c.a === G.age && !c.u).length) { G.res.lore -= loreNeed(G); G.queue.push({ type: 'cards' }); break; }
   drawEvent(G); stageCheck(G); goalCheck(G);
+}
+// The high seas: fast once you have ships for it, and never safe to spend the night on
+const STORM = [.35, .35, .3, .2, .15, .15];
+const harbour = (G, k) => disc(k, 2).some(n => { const e = at(G, n); return e && e.own === 'p' && isDock(e); });
+const seaSafe = (G, p, k = K(p.q, p.r)) => has1(G, 'boats') ? 'the reed-boat people' : skill(p).t && skill(p).t.water || skill(p).coast ? 'a crew that knows the sea' : at(G, k).own === 'p' ? 'your own waters' : harbour(G, k) ? 'a dock close by' : '';
+function seaTurn(G) {
+  for (const p of G.parties.slice()) { const k = K(p.q, p.r); if (!isSea(G, at(G, k)) || isFar(G, k) || seaSafe(G, p) || rnd(G) >= STORM[G.age]) continue; say(G, `${G.age > 4 ? 'A star storm' : 'A storm'} caught ${p.name} ${OUT(G.age)}`, 't'); hurt(G, p, 1); }
 }
 const trialMet = (G, x) => metric(G, x[1]) >= x[2];
 function judge(G) { // the age is over. Its trial decides whether there is another one
@@ -694,7 +714,7 @@ function forecast(G, pk) {
   const folk = own.find(c => c.name && c.folk); if (folk) o.folk = folk.folk;
   if (!o.own) return o;
   const ord = CK.filter(f => pts[f]).sort((a, b) => pts[b] - pts[a] || G.tally[b] - G.tally[a]), sum = CK.reduce((s, f) => s + pts[f], 0);
-  o.parts = ord.map(f => `${cnt[f]} ${bLabel(G.age, f, cnt[f])}`); if (town) o.parts.unshift(folk ? `the seat of ${folk.folk}` : 'an old town');
+  const dk = own.filter(isDock).length; o.parts = ord.map(f => f === 't' && dk ? [cnt.t - dk && `${cnt.t - dk} ${bLabel(G.age, f, cnt.t - dk)}`, `${dk} ${low(DOCK[G.age])}${dk > 1 ? 's' : ''}`].filter(Boolean).join(', ') : `${cnt[f]} ${bLabel(G.age, f, cnt[f])}`); if (town) o.parts.unshift(folk ? `the seat of ${folk.folk}` : 'an old town');
   if (o.seat) { o.b = 'seat'; o.tier = 1; }
   else if (town && town * 2 >= sum || ord.length >= 3 && sum >= 4) { o.b = 'town'; o.tier = Math.min(3, Math.max(town ? 2 : 1, Math.floor((sum + town * 2) / 4))); }
   else if (sum) {
@@ -709,7 +729,7 @@ function forecast(G, pk) {
 const title = (o, age) => {
   if (o.seat) return AGES[age].b.seat; if (!o.b) return o.mark ? o.mark.n : 'Open land';
   if (o.b === 'town') return o.folk ? `${o.folk} quarter` : AGES[age].b.town;
-  return o.pair ? PAIR[o.pair][0] : AGES[age].b[o.b];
+  return o.pair ? PAIR[o.pair][0] : bName(age, o.b, o.t);
 };
 
 function charOf(T) { const o = CK.slice().sort((a, b) => T[b] - T[a]); return { p: o[0], s: o[1] }; }
@@ -763,7 +783,7 @@ function turnAge(G) {
   G.tally[ch.p] = 2; G.tally[ch.s] = 1; // habits carry over, but can be outgrown
   G.parties = [];
   const lostL = G.lost.filter(l => l.st === 'out').map(l => ({ name: l.name, kind: l.kind }));
-  makeWorld(G, core, [...fates(G, ch.p === 'w'), ...old2]);
+  makeWorld(G, core, [...fates(G, ch.p === 'w'), ...old2]); for (const pk in core) { const c = at(G, pk); if (c && c.b && isSea(G, c, 1)) c.t = 'grass'; } // a harbour that woke up far from any shore gets an island of its own
   G.held0 = mine(G).length; projSync(G);
   G.res = { food: Math.round(carry.food + 8 * sc(G)), goods: Math.round(carry.goods + 8 * sc(G)), lore: Math.round(carry.lore) };
   for (const c of mine(G)) reveal(G, c.q, c.r, 1);

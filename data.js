@@ -70,6 +70,11 @@ const SPAN = 12;
 // What a people's first home gives each turn: food, goods, lore
 const SEAT = [6, 5, 3], CROWD = .8; // and how much dearer each new space is than the last
 
+// What each rank of a building adds, age by age, and what a dock is called. The sea's own names are for water with land beside it, and water without.
+const RANKUP = [2, 2, 3, 4, 5, 6], FORT = [2, 2, 3, 3, 4, 4], DOCK = ['Canoe dock', 'Dock', 'Dock', 'Dockyard', 'Steam dock', 'Star dock'], SEAS = a => a > 4 ? ['Near space', 'The Deep'] : ['Coastal water', 'High seas'], OUT = a => a > 4 ? 'in the Deep' : 'on the high seas';
+const PAYBACK = 5; // improving a building earns back its price in this many turns
+const bName = (a, f, t) => f === 't' && t === 'water' ? DOCK[a] : AGES[a].b[f];
+
 const TERR = {
   grass: { name: 'Meadow', y: [2, 0, 0], c: 1 }, forest: { name: 'Forest', y: [1, 1, 0], c: 1.5 },
   hill: { name: 'Hills', y: [0, 2, 0], c: 1.5 }, mtn: { name: 'Mountain', y: [0, 1, 1], c: 3 },
@@ -106,7 +111,7 @@ const CARDS = [
   { a: 0, f: 'g', n: 'Smoked meat', d: '12 food now, and winters bite half as hard', e: { food: 12, winter: 1 } },
   { a: 0, f: 'm', n: 'Fired clay', d: "Each Knapper's yard gives 1 more goods", e: { mY: 1 } },
   { a: 0, f: 'm', n: 'The lashed joint', d: 'Building costs 20% less', e: { build: -20 } },
-  { a: 0, f: 't', n: 'Hollow-log boats', d: 'Your people can cross water', e: { boats: 1 } },
+  { a: 0, f: 't', n: 'Hollow-log boats', d: 'Your people can cross coastal water', e: { boats: 1 } },
   { a: 0, f: 't', n: 'Marked trees', d: 'Everyone moves 1 further', e: { mv: 1 } },
   { a: 0, f: 't', n: 'Shell counting', d: 'Trade routes pay 1 more', e: { route: 1 } },
   { a: 0, f: 'w', n: 'Spear and sinew', d: '4 might', e: { might: 4 } },
@@ -164,7 +169,7 @@ const CORPS = [
   [1, 't', 1, 'Forest runners', 'Nobody has ever heard them arrive. Several people have heard them leave.', [['Hold 4 forests', { t: ['forest'], n: 4 }]], { t: { forest: .25 }, mv: 1 }, { col: '#5f7f3f', hat: 'leaf', it: 'bow' }],
   [1, 'm', 2, 'Bronze shields', 'One shield covers half of its owner and half of the person to the left. This takes a great deal of trust.', [['A Foundry with a Hill fort beside it', { b: 'm', by: 'w' }]], { d: .4, own: .2, hp: 1 }, { col: '#c98a3a', hat: 'helm', it: 'spear' }],
   [1, 't', 2, 'Charioteers', 'The horses have names. The drivers are introduced second.', [['A Market on a road or worn path', { b: 't', by: 'path' }], ['Hold 5 meadows or drylands', { t: OPEN, n: 5 }]], { t: { grass: .35, dry: .35 }, mv: 1 }, { col: '#c2504f', hat: 'helm', it: 'spear', ride: 'chariot' }],
-  [1, 't', 2, 'Sea reavers', 'They call it trading. The other side is usually asleep.', [['2 Markets on or beside water', { b: 't', by: 'water', n: 2 }]], { t: { water: .4 }, coast: .3, loot: 1 }, { col: '#2a7f96', hat: 'scarf', it: 'axe' }],
+  [1, 't', 2, 'Sea reavers', 'They call it trading. The other side is usually asleep.', [['2 Markets beside water, or Docks', { b: 't', by: 'water', n: 2 }]], { t: { water: .4 }, coast: .3, loot: 1 }, { col: '#2a7f96', hat: 'scarf', it: 'axe' }],
   [1, 'l', 3, 'Warrior monks', 'They will fight you, and then they will ask how you are feeling about it.', [['A Temple on a mountain, with a Hill fort beside it', { b: 'l', t: ['mtn'], by: 'w' }]], { t: { mtn: .5 }, db: { l: .5 }, d: .2, heal: 1 }, { col: '#d9792b', hat: 'none', robe: 1, it: 'staff' }],
   [1, 'w', 3, 'The Palace Guard', 'Chosen for height, loyalty, and the ability to not laugh.', [['A Hill fort of rank 3 beside your High Town', { b: 'w', by: 'seat', rank: 3 }], ['Hold 2 named places', { mark: 1, n: 2 }]], { own: .4, seat: .4, hp: 1 }, { col: '#8b3aa0', hat: 'helm', it: 'spear', cape: 1 }],
   // Iron
@@ -176,11 +181,11 @@ const CORPS = [
   [2, 'w', 3, 'Wardens of the Pass', 'There are two ways through the mountains. One of them is asking politely.', [['A Castle on a mountain, near a named place', { b: 'w', t: ['mtn'], by: 'mark' }]], { t: { mtn: .5, hill: .35, snow: .35 }, d: .2, hp: 1 }, { col: '#4a6078', hat: 'hood', it: 'axe', cape: 1 }],
   [2, 'l', 3, 'The Abbey Knights', 'Vows of poverty, obedience, and very good armour.', [['An Abbey of rank 2 with a Castle beside it', { b: 'l', by: 'w', rank: 2 }], ['Hold 4 named places', { mark: 1, n: 4 }]], { t: { grass: .2, dry: .2 }, db: { l: .5 }, seat: .4, mv: 1, heal: 1 }, { col: '#f1ede0', hat: 'helm', it: 'sword', ride: 'horse' }],
   // Sail
-  [3, 't', 1, 'Marines', 'Half sailor, half soldier. The halves do not speak.', [['3 Trading ports', { b: 't', n: 3 }]], { t: { water: .2 }, coast: .35 }, { col: '#c23b4a', hat: 'cap', it: 'gun' }],
+  [3, 't', 1, 'Marines', 'Half sailor, half soldier. The halves do not speak.', [['3 Trading ports or Dockyards', { b: 't', n: 3 }]], { t: { water: .2 }, coast: .35 }, { col: '#c23b4a', hat: 'cap', it: 'gun' }],
   [3, 'g', 1, 'Trailblazers', 'Sent to find a way through the woods. Came back with three, and a recipe.', [['Hold 7 forests or marshes', { t: ['forest', 'marsh'], n: 7 }]], { t: { forest: .35, marsh: .35 }, mv: 1 }, { col: '#5d7a4a', hat: 'tri', it: 'gun' }],
   [3, 'm', 2, 'Grenadiers', 'Tall hats, short fuses.', [['A Manufactory of rank 2 with a Star fort beside it', { b: 'm', by: 'w', rank: 2 }]], { fort: .5, seat: .45, hp: 1 }, { col: '#3f5fa8', hat: 'helm', it: 'gun' }],
   [3, 'g', 2, 'Dragoons', 'They ride to the battle, get off, and are insulted if you ask why.', [['A Breadbasket with a Star fort beside it', { b: 'g', by: 'w' }], ['Hold 8 meadows or drylands', { t: OPEN, n: 8 }]], { t: { grass: .4, dry: .4 }, mv: 1 }, { col: '#2f8f6b', hat: 'tri', it: 'gun', ride: 'horse' }],
-  [3, 't', 2, 'Privateers', 'Pirates with paperwork.', [['2 Trading ports on open water', { b: 't', t: ['water'], n: 2 }], ['Trade with, or rule, 3 neighbours', { m: 'routes', n: 3 }]], { t: { water: .4 }, unit: .5, band: .4, loot: 1 }, { col: '#26303c', hat: 'tri', it: 'sword' }],
+  [3, 't', 2, 'Privateers', 'Pirates with paperwork.', [['2 Dockyards', { b: 't', t: ['water'], n: 2 }], ['Trade with, or rule, 3 neighbours', { m: 'routes', n: 3 }]], { t: { water: .4 }, unit: .5, band: .4, loot: 1 }, { col: '#26303c', hat: 'tri', it: 'sword' }],
   [3, 'w', 3, 'The Grand Fleet', 'When it leaves harbour the tide seems to go with it.', [['2 Trading ports with a Star fort beside each', { b: 't', by: 'w', n: 2 }], ['Hold 8 spaces of water', { t: ['water'], n: 8 }]], { t: { water: .6 }, coast: .4, mv: 1, hp: 1 }, { col: '#e0a92b', hat: 'tri', it: 'sword', cape: 1 }],
   [3, 'l', 3, 'The Hearth Guard', 'Their oath is in a language nobody speaks any more. It is mostly about keeping a fire lit.', [['A Star fort of rank 3 beside the Capital', { b: 'w', by: 'seat', rank: 3 }], ['Hold 5 named places', { mark: 1, n: 5 }]], { own: .5, seat: .5, d: .2, hp: 1, heal: 1 }, { col: '#ff9a3c', hat: 'helm', it: 'spear', cape: 1 }],
 ];
@@ -242,7 +247,7 @@ const LATE_CORPS = [
   [5, 'g', 1, 'The Gardeners', 'They would much rather be pruning. This is what makes them frightening.', [['Hold 7 forests or marshes', { t: ['forest', 'marsh'], n: 7 }]], { t: { forest: .4, marsh: .4 }, heal: 1 }, { col: '#4f9a6a', hat: 'glass', it: 'staff' }],
   [5, 'm', 2, 'The Tin Hundred', 'There are a hundred and six of them. It seemed unkind to correct the sign.', [['A Star foundry of rank 3', { b: 'm', rank: 3 }]], { d: .3, fort: .35, hp: 2 }, { col: '#9aa6b8', hat: 'glass', it: 'hammer' }],
   [5, 'l', 2, 'The Whale Singers', 'They have never fired a shot. The whales have never needed them to.', [['An Observatory with a Sky harbour beside it', { b: 'l', by: 't' }], ['Hold 9 spaces of the Deep', { t: ['water'], n: 9 }]], { t: { water: .6 }, unit: .3, heal: 1 }, { col: '#8f7ad8', hat: 'none', robe: 1, it: 'staff' }],
-  [5, 't', 2, 'The Free Captains', 'Forty ships, forty flags, one insurance policy.', [['Trade with, or rule, 4 neighbours', { m: 'routes', n: 4 }], ['2 Sky harbours in the Deep', { b: 't', t: ['water'], n: 2 }]], { coast: .4, band: .5, unit: .4, loot: 1 }, { col: '#e0862b', hat: 'tri', it: 'sword', cape: 1 }],
+  [5, 't', 2, 'The Free Captains', 'Forty ships, forty flags, one insurance policy.', [['Trade with, or rule, 4 neighbours', { m: 'routes', n: 4 }], ['2 Star docks', { b: 't', t: ['water'], n: 2 }]], { coast: .4, band: .5, unit: .4, loot: 1 }, { col: '#e0862b', hat: 'tri', it: 'sword', cape: 1 }],
   [5, 'w', 3, 'The Lantern Fleet', 'When they come over the horizon, people think that it is morning.', [['2 Sky harbours with a Shield tower beside each', { b: 't', by: 'w', n: 2 }]], { t: { water: .5 }, seat: .4, mv: 1, hp: 1 }, { col: '#ffd24a', hat: 'glass', it: 'sword', cape: 1 }],
   [5, 'l', 3, 'The First Family', 'Nineteen of them, always nineteen, in old furs, carrying one coal in a clay pot. No one has ever got past them.', [['A Shield tower of rank 3 beside The First City', { b: 'w', by: 'seat', rank: 3 }], ['Hold 6 named places', { mark: 1, n: 6 }]], { own: .6, seat: .5, d: .3, hp: 2, heal: 1 }, { col: '#ff9a3c', hat: 'hood', it: 'spear', cape: 1 }],
 ];
@@ -345,7 +350,7 @@ const TRIAL = [
   { n: 'The Grey Sickness', x: 'A port to the south has closed its gates from the inside.', a: ['Earn 34 lore a turn', 'loreInc', 34], b: ['Store 380 food for quarantine', 'food', 380], good: { lore: 12, claimFree: 2 }, win: 'The gates closed, the bread came over the walls in baskets, and the bells stayed quiet.', lose: 'For a year the bells did not stop. Some villages have only a name left.', f: 'l' },
   { n: 'The Great War', x: 'Every embassy in the city has its lamps lit tonight.', a: ['Reach 105 might', 'might', 105], b: ['Have 3 friendly powers', 'friends', 3], good: { goods: 14, moodAll: 1 }, win: 'It ended at a table, and the table was yours.', lose: 'It ended. The new borders were drawn by other people.', f: 'w' },
   { n: 'The Iron War', x: 'All the railway timetables in the world have been cleared for August.', a: ['Reach 170 might', 'might', 170], b: ['Have 3 friendly powers', 'friends', 3], good: { goods: 16, claimFree: 2 }, win: 'On the first night both sides sang the same song, from two different ditches. In the morning nobody could be made to go on.', lose: 'It was to be over by winter. The outer towns are names on a wall now, in very small letters.', f: 'w' },
-  { n: 'The Fading', x: 'The oldest star in the sky has gone the colour of an ember. It is the one that everybody orbits.', a: ['Earn 110 lore a turn, and learn how to mend it', 'loreInc', 110], b: ['Hold 800 goods, and build another', 'goods', 800], good: { lore: 20, moodAll: 1 }, win: 'Somebody remembered how it is done. You take a coal, and you cup your hands around it, and you blow, very gently. It caught.', lose: 'It went out in the evening, like any fire. The outer worlds were dark by morning.', f: 'l' },
+  { n: 'The Fading', x: 'The oldest star in the sky has gone the colour of an ember. It is the one that everybody orbits.', a: ['Earn 110 lore a turn, and learn how to mend it', 'loreInc', 110], b: ['Hold 1100 goods, and build another', 'goods', 1100], good: { lore: 20, moodAll: 1 }, win: 'Somebody remembered how it is done. You take a coal, and you cup your hands around it, and you blow, very gently. It caught.', lose: 'It went out in the evening, like any fire. The outer worlds were dark by morning.', f: 'l' },
 ];
 
 // Objectives: what is counted, its name, how many, how many more than you began the age with, and what meeting it brings. None is needed. In the last age they name the ending.

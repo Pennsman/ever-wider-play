@@ -98,8 +98,8 @@ const storeOf = (G, r) => r.res || (r.res = { food: Math.round(10 * sc(G)), good
 const robbed = (G, r, f, g) => { const s = storeOf(G, r); s.food = Math.max(0, s.food - f); s.goods = Math.max(0, s.goods - g); };
 const SUIT = { g: ['grass', 'marsh'], m: ['hill', 'forest', 'mtn'], t: [], l: [], w: [] };
 function cellBy(G, c) { // food, goods, lore
-  const y = [...TERR[c.t].y], a = G.age, t = c.tier, x = SUIT[c.b] && SUIT[c.b].includes(c.t) ? 1 : 0; y[0]--;
-  if (c.rseat) { y[0] += SEAT[0] + a * 3; y[1] += SEAT[1] + a * 2; y[2] += SEAT[2] + a; } else if (c.b === 'g') y[0] += 2 * t + 1 + x; else if (c.b === 'm') y[1] += 2 * t + x; else if (c.b === 't') { y[1] += t; y[2] += t; } else if (c.b === 'l') y[2] += 2 * t; else if (c.b === 'town') for (let i = 0; i < 3; i++) y[i] += t + 1;
+  const y = [...terY(G, c, 1)], a = G.age, t = c.tier, s = RANKUP[a] * t, x = SUIT[c.b] && SUIT[c.b].includes(c.t) ? 1 : 0; y[0]--;
+  if (c.rseat) { y[0] += SEAT[0] + a * 3; y[1] += SEAT[1] + a * 2; y[2] += SEAT[2] + a; } else if (c.b === 'g') y[0] += s + 1 + x; else if (c.b === 'm') y[1] += s + x; else if (isDock(c)) dockY(G, c, t).slice(0, 3).forEach((v, i) => y[i] += v); else if (c.b === 't') { y[1] += Math.ceil(RANKUP[a] / 2) * t; y[2] += Math.floor(RANKUP[a] / 2) * t; } else if (c.b === 'l') y[2] += s; else if (c.b === 'town') for (let i = 0; i < 3; i++) y[i] += t + 1;
   if (c.mark) y[2] += c.mark.lv; return y;
 }
 const armsOf = (G, r) => G.units.filter(u => u.own === r.id).length + G.bands.filter(b => b.own === r.id).length;
@@ -108,7 +108,7 @@ function incomeBy(G, r) {
   if (r.route) y[1] += routePay(G, r); return [y[0] * f - n, y[1] * f - n, y[2] * f - regionsOf(own)];
 }
 const claimBy = (G, r, n) => (5 + CROWD * Math.max(0, n - (r.start || 1))) * cs(G);
-const buildBy = (G, r, c) => (6 + .6 * (r.made || 0)) * cs(G) * (c.b ? 1.3 + .7 * c.tier : 1);
+const buildBy = (G, r, c) => c.b ? upCost(G, c) : newCost(G.age, r.made || 0);
 const unitBy = (G, r, kind) => (kind === 'war' || kind === 'guard' ? 11 : 9) * cs(G) * (1 + .3 * Math.max(0, armsOf(G, r) - 2));
 const gathering = (G, o) => (o.born ?? o.wait) === G.turn - 1; // called up at the end of last turn, on the move from the next one
 const landOf = (G, r) => cellsOf(G).filter(c => c.own === r.id);
@@ -122,17 +122,17 @@ function settleBy(G, r, c, quiet) {
   if (c.seen && !r.met) meet(G, r, K(c.q, c.r));
 }
 function meet(G, r, k) { r.met = 1; if (has1(G, 'tongue')) mood(r, 2); G.queue.push({ type: 'contact', id: r.id, k }); log(G, `Met ${rivalName(G, r)}.`); }
-const lure = (G, r, c) => { const y = TERR[c.t].y, k = K(c.q, c.r); return y[0] + y[1] + y[2] + (c.t === 'mtn' ? -1.5 : 0) + (nbs(k).some(n => at(G, n) && at(G, n).t === 'water') ? .7 : 0) - kd(k, r.seat) * .3 + rnd(G) * 1.6; };
+const lure = (G, r, c) => { const y = terY(G, c, 1), k = K(c.q, c.r); return (c.t === 'water' ? -1.5 : 0) + y[0] + y[1] + y[2] + (c.t === 'mtn' ? -1.5 : 0) + (nbs(k).some(n => at(G, n) && at(G, n).t === 'water') ? .7 : 0) - kd(k, r.seat) * .3 + rnd(G) * 1.6; };
 // Growing outward one space at a time
 function expand(G, r, old) { // old: land they already had when the age began
   const own = landOf(G, r), seen = {}; let best, bv = -99;
   for (const c of own) for (const k of nbs(K(c.q, c.r))) {
     const d = at(G, k); if (!d || seen[k]) continue; seen[k] = 1;
-    if (d.own || d.t === 'water' || dist(d.q, d.r) > G.R || dist(d.q, d.r) < 3 || kd(k, r.seat) > 4 + G.age * 1.5 + difOf(G).room || d.site && d.site.l || taken(G, k)) continue;
+    if (d.own || d.t === 'water' && !coastal(G, k, 1) || dist(d.q, d.r) > G.R || dist(d.q, d.r) < 3 || kd(k, r.seat) > 4 + G.age * 1.5 + difOf(G).room || d.site && d.site.l || taken(G, k)) continue;
     const v = lure(G, r, d) - (named(d.site) ? 2 : 0); if (v > bv) { bv = v; best = d; }
   }
   if (!best) return false;
-  settleBy(G, r, best); if (old && rnd(G) < difOf(G).home) { best.b = rnd(G) < .5 ? r.fam : pick(G, CK); best.tier = 1 + (G.age && rnd(G) < .5 ? 1 : 0); } return best;
+  settleBy(G, r, best); if (old && rnd(G) < difOf(G).home) { best.b = best.t === 'water' ? 't' : rnd(G) < .5 ? r.fam : pick(G, CK); best.tier = 1 + (G.age && rnd(G) < .5 ? 1 : 0); } return best;
 }
 // A place far enough away to need settlers
 function homestead(G, r) {
@@ -168,18 +168,19 @@ function standOf(G, r, k) { // their strength on a space of theirs, and where it
   const c = at(G, k), base = r.str * (c.rseat ? (G.age ? 1.55 : 1) : .85), g = guardBy(G, r, k), fort = base * difOf(G).fort * fortBy(G, r, k); return { D: base + fort + (g ? g.str : 0), base, fort, g };
 }
 function workBy(G, r, keep = 0) { // one building paid for, or improved. It stands a turn later. Whoever sees trouble coming builds forts first
-  const S = storeOf(G, r), own = landOf(G, r).filter(c => !c.rseat && c.t !== 'water' && !c.wip), wary = r.feud || r.mood < 0, max = G.age ? 3 : 2, bare = own.filter(c => !c.b), low1 = own.filter(c => c.b && c.b !== 'town' && c.tier < max);
+  const S = storeOf(G, r), own = landOf(G, r).filter(c => !c.rseat && !c.wip), wary = r.feud || r.mood < 0, max = G.age ? 3 : 2, wet = own.filter(c => !c.b && c.t === 'water' && dockY(G, c, 1).some(v => v)), bare = own.filter(c => !c.b && c.t !== 'water'), low1 = own.filter(c => c.b && c.b !== 'town' && c.tier < max);
   const forts = own.filter(c => c.b === 'w').length, open = c => nbs(K(c.q, c.r)).filter(n => at(G, n) && at(G, n).own !== r.id).length, inc = incomeBy(G, r), poor = inc[0] < 9 * sc(G) ? 'g' : inc[1] < 7 * sc(G) ? 'm' : inc[2] < 3 * sc(G) ? 'l' : null; let c, f;
-  if (bare.length && (!low1.length || rnd(G) < .6)) {
+  if (wet.length && rnd(G) < .3) { f = 't'; c = pick(G, wet); }
+  else if (bare.length && (!low1.length || rnd(G) < .6)) {
     const fort = !poor && forts < own.length * (wary ? .3 : .15); f = fort ? 'w' : poor && rnd(G) < .75 ? poor : rnd(G) < .5 ? r.fam : pick(G, CK); c = fort ? bare.sort((p, q) => open(q) - open(p))[0] : bare.find(c => SUIT[f].includes(c.t)) || pick(G, bare);
   } else if (low1.length) c = low1.find(c => c.b === poor) || pick(G, low1); else return false;
-  const cost = buildBy(G, r, c); if (S.goods < cost + keep) return false; S.goods -= cost; r.made = (r.made || 0) + 1; c.wip = c.b ? { f: c.b, up: 1, by: r.id } : { f, by: r.id }; delete c.ruin;
+  const cost = buildBy(G, r, c); if (S.goods < cost + keep) return false; S.goods -= cost; if (!c.b) r.made = (r.made || 0) + 1; c.wip = c.b ? { f: c.b, up: 1, by: r.id } : { f, by: r.id }; delete c.ruin;
   if (c.seen && r.met && c.wip.f === 'w' && mine(G).some(m => dist(m.q, m.r, c.q, c.r) <= 3)) say(G, `The ${r.name} are ${c.b ? 'strengthening' : 'raising'} ${anA(AGES[G.age].b.w)} near you`, 'w'); return true;
 }
 const anA = n => { n = n.toLowerCase().replace(/s$/, ''); return (/^(?!uni)[aeiou]/.test(n) ? 'an ' : 'a ') + n; };
 function finishBy(G, r) { // what they paid for last turn stands now
   for (const c of landOf(G, r)) if (c.wip) { const { f, up, by } = c.wip; delete c.wip; if (by !== r.id || !c.b !== !up) continue; if (up) c.tier++; else { c.b = f; c.tier = 1; }
-    r.str += [.08, .22, .5, 1.1, 2, 3.6][G.age] * (f === 'w' ? 1.5 : 1); r.works = (r.works || 0) + 1; if (c.seen && r.met) log(G, `The ${r.name} ${up ? 'strengthened' : 'raised'} ${anA(AGES[G.age].b[f])}.`); }
+    r.str += [.08, .22, .5, 1.1, 2, 3.6][G.age] * (f === 'w' ? 1.5 : 1); r.works = (r.works || 0) + 1; if (c.seen && r.met) log(G, `The ${r.name} ${up ? 'strengthened' : 'raised'} ${anA(bName(G.age, f, c.t))}.`); }
 }
 function earnBy(G, r) { // the turn's income, and what happens when it is not enough
   const S = storeOf(G, r), y = incomeBy(G, r); S.food += y[0]; S.goods += y[1]; S.lore = Math.max(0, S.lore + y[2]);
