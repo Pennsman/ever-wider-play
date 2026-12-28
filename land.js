@@ -19,6 +19,7 @@ function brush(c, a, t, P) {
     c.fillStyle = b; c.fillRect(0, 0, BT, BT); const all = (x, y, m, f) => { for (const u of x < m ? [0, BT] : x > BT - m ? [0, -BT] : [0]) for (const v of y < m ? [0, BT] : y > BT - m ? [0, -BT] : [0]) f(x + u, y + v); };
     const go = (n, col, al, w, len, ang, bow = .1) => { for (let i = 0; i < n; i++) { const x = R() * BT, y = R() * BT, g = ang + (R() - .5) * .5, l = len * (.5 + R()), k = col[R() * col.length | 0], lw = w * (.5 + R()), u = Math.cos(g) * l, v = Math.sin(g) * l, o = (R() - .5) * l * bow * 4; c.strokeStyle = alpha(toHex(k), al * (.5 + R() * .5)); c.lineWidth = lw; all(x, y, l + lw + 4, (X, Y) => { c.beginPath(); c.moveTo(X - u, Y - v); c.quadraticCurveTo(X + v * .3 + o * .3, Y - u * .1 + o, X + u, Y + v); c.stroke(); }); } };
     const L = lit(b, .45), L2 = lit(b, .2), D = dim(b, .3), D2 = dim(b, .14);
+    if (t === 'water' && a === 5) return starTile(c, R, go, all, b, BT);
     if (t === 'water') { go(150, [shade(b, .1), D2, mix(b, '#2fd0c0', .2)], .16, 17, 46, 0, .05); go(210, [shade(b, .26), mix(b, '#8ff0e0', .3)], .28, 1.5, 12, 0, .16); go(170, [dim(b, .4)], .26, 1.6, 13, 0, .16); go(46, ['#fff3cf'], .5, 1.2, 3.4, 0, .1); return; }
     go(170, [L2, D2, t === 'grass' ? mix(b, '#e8c84a', .35) : L2, mix(b, a === 1 ? '#d9743a' : '#4c9a6a', t === 'snow' ? .06 : .18)], .2, 20, 26, -.2); go(240, [L, D2, D, L2], .17, 6, 15, -.25); go(300, [L, D], .2, 2, 7, -.3);
     if (t === 'grass') { go(420, [D, dim(b, .42), L], .34, 1, 2.6, -1.45, .1); }
@@ -45,7 +46,7 @@ function landscape(c, L, P, a, G) {
   if (wet.size) {
     trace(c, L.loops(wet)); c.fillStyle = c.strokeStyle = brush(c, a, 'water', P); c.lineWidth = 3; c.fill(); c.stroke(); c.save(); c.clip();
     for (const k of wet) { const [x, y] = pxk(k), deep = nbs(k).every(n => wet.has(n) || !all.has(n)); if (deep) blob(c, dim(shade(P.water, -.35), .2), x, y, S * 1.9, S * 1.7, .62); }
-    trace(c, D); for (const [w, col, al] of [[98, .26, .18], [74, .38, .2], [53, .52, .24], [35, .68, .28], [21, .9, .36]].map(([w, k, al]) => [w, mix(P.water, '#8fe6cb', k), al])) { c.strokeStyle = alpha(col, al); c.lineWidth = w; c.stroke(); }
+    trace(c, D); for (const [w, col, al] of [[98, .26, .18], [74, .38, .2], [53, .52, .24], [35, .68, .28], [21, .9, .36]].map(([w, k, al]) => [w, mix(P.water, a === 5 ? '#8f8aff' : '#8fe6cb', k), al])) { c.strokeStyle = alpha(col, al); c.lineWidth = w; c.stroke(); }
     trace(c, D.map(l => inset(l, -15))); c.strokeStyle = 'rgba(255,255,255,.26)'; c.lineWidth = 1.2; c.setLineDash([16, 9, 5, 12]); c.stroke(); trace(c, D.map(l => inset(l, -10))); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1.5; c.setLineDash([26, 6, 11, 5]); c.stroke(); c.setLineDash([]);
     c.translate(1, 3); trace(c, D); c.strokeStyle = 'rgba(255,255,255,.72)'; c.lineWidth = 13.5; c.stroke(); c.strokeStyle = dim(sand, .22); c.lineWidth = 11; c.stroke(); c.strokeStyle = sand; c.lineWidth = 8.4; c.stroke(); c.restore();
   }
@@ -64,14 +65,14 @@ function landscape(c, L, P, a, G) {
 }
 
 // ---- Trees ----
-const WOODS = [{ round: ['oak', 'oak', 'birch', 'bush'], pine: ['pine', 'spruce'] }, { round: ['olive', 'oak'], cypress: ['cypress', 'cypress', 'stone'] }, { round: ['oak', 'birch'], pine: ['spruce', 'pine', 'spruce', 'larch'] }, { round: ['oak', 'poplar', 'oak', 'bush'] }];
+const WOODS = [{ round: ['oak', 'oak', 'birch', 'bush'], pine: ['pine', 'spruce'] }, { round: ['olive', 'oak'], cypress: ['cypress', 'cypress', 'stone'] }, { round: ['oak', 'birch'], pine: ['spruce', 'pine', 'spruce', 'larch'] }, { round: ['oak', 'poplar', 'oak', 'bush'] }, { round: ['oak', 'poplar', 'birch', 'bush'], pine: ['larch', 'spruce'] }, { round: ['oak', 'olive', 'bush'], pine: ['larch', 'pine'] }];
 function crown(c, s, B, col, R, k = 1) {
   const g = (f, o, q) => { c.fillStyle = f; c.beginPath(); for (const [x, y, r] of B) { const X = (x + o) * s, Y = (y + o * 1.2) * s; c.moveTo(X + r * q * s, Y); c.arc(X, Y, r * q * s, 0, TAU); } c.fill(); };
   g(dim(shade(col, -.2), .5), 0, 1.05); g(dim(col, .12), -.028, .9); g(lit(col, .2 * k), -.075, .68); g(lit(col, .46 * k), -.11, .36);
   for (let i = 0; i < 26; i++) { const [x, y, r] = B[R() * B.length | 0], h = R() * TAU, m = Math.sqrt(R()) * r * .85, X = x + Math.cos(h) * m, Y = y + Math.sin(h) * m; ell(c, Math.cos(h) + Math.sin(h) < .1 ? alpha(lit(col, .62), .6) : alpha(dim(shade(col, -.2), .4), .45), X * s, Y * s, s * .03, s * .021); }
 }
 function growTree(c, s, kind, P, v, R) {
-  const cold = P.tree2 === LOOKS.dio.cold.tree2 || P.tree === '#7d9aa0', T = toHex(shade(P.tree, v * .13)), T2 = toHex(shade(P.tree2, v * .14)), bark = dim(P.trunk, .1), stem = (w, h, col = bark) => { poly(c, col, -s * w, 0, -s * w * .6, -s * h, s * w * .6, -s * h, s * w, 0); poly(c, alpha(COOL, .4), s * w * .15, 0, s * w * .1, -s * h, s * w * .6, -s * h, s * w, 0); };
+  const cold = P.tree2 === COLD.tree2 || P.tree === '#7d9aa0', T = toHex(shade(P.tree, v * .13)), T2 = toHex(shade(P.tree2, v * .14)), bark = dim(P.trunk, .1), stem = (w, h, col = bark) => { poly(c, col, -s * w, 0, -s * w * .6, -s * h, s * w * .6, -s * h, s * w, 0); poly(c, alpha(COOL, .4), s * w * .15, 0, s * w * .1, -s * h, s * w * .6, -s * h, s * w, 0); };
   if (kind === 'pine' || kind === 'spruce' || kind === 'larch') {
     const W = kind === 'spruce' ? .3 : .4, H = kind === 'spruce' ? 1.32 : 1.14, col = kind === 'larch' ? mix(T, '#d9a63a', .55) : T, n = kind === 'spruce' ? 5 : 4; stem(.06, .3);
     for (let i = 0; i < n; i++) { const t = i / n, w = s * W * (1 - t * .78), y = -s * (.12 + t * (H - .3)), h = s * (H * .44 - t * .1), z = 5, L = [], Q = []; for (let j = 0; j <= z; j++) { const u = j / z; L.push(-w * (1 - u), y + (j % 2 ? -s * .035 : s * .02) + u * s * .05); Q.push(w * u, y + (j % 2 ? s * .02 : -s * .035) + (1 - u) * s * .05); }
@@ -129,7 +130,7 @@ function crag(c, x, y, w, h, P, snow, a = 0) {
 function meadow(c, x, y, k, P, a, busy, spots) {
   const R = seeded(k, 61), b = P.grass, tuft = (n, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); for (const [X, Y] of spots(n)) for (const u of [-2.2, -.8, .8, 2.2]) { c.moveTo(X + u, Y); c.quadraticCurveTo(X + u * 1.1, Y - 3.5, X + u * 1.9, Y - 5.5 + Math.abs(u)); } c.stroke(); };
   tuft(busy ? 3 : 5, alpha(dim(shade(b, -.12), .22), .7), 1); tuft(busy ? 2 : 4, alpha(lit(b, .5), .8), 1);
-  if (b !== LOOKS.dio.cold.grass && R() < (busy ? .3 : .62)) { const set = [['#fff6d0', '#f7b3c6', '#ffffff', '#f4cf4a'], ['#e0563a', '#f6d36a', '#fff1d2'], ['#c7b5ea', '#ffffff', '#e9d36a'], ['#fff3c0', '#f0948a', '#ffffff']][a], col = set[R() * set.length | 0], [[X, Y]] = spots(1).concat([[x, y - S * .7]]), n = 9 + R() * 9; for (let i = 0; i < n; i++) { const g = R() * TAU, r = Math.sqrt(R()) * 15, u = X + Math.cos(g) * r * 1.3, v = Y + Math.sin(g) * r * .6, m = 1 + R() * .7; ell(c, 'rgba(44,40,70,.25)', u + .8, v + .9, m, m * .6); ell(c, i % 4 ? col : lit(col, .4), u, v, m, m * .85); } }
+  if (b !== COLD.grass && R() < (busy ? .3 : .62)) { const set = [['#fff6d0', '#f7b3c6', '#ffffff', '#f4cf4a'], ['#e0563a', '#f6d36a', '#fff1d2'], ['#c7b5ea', '#ffffff', '#e9d36a'], ['#fff3c0', '#f0948a', '#ffffff']][era(a)], col = set[R() * set.length | 0], [[X, Y]] = spots(1).concat([[x, y - S * .7]]), n = 9 + R() * 9; for (let i = 0; i < n; i++) { const g = R() * TAU, r = Math.sqrt(R()) * 15, u = X + Math.cos(g) * r * 1.3, v = Y + Math.sin(g) * r * .6, m = 1 + R() * .7; ell(c, 'rgba(44,40,70,.25)', u + .8, v + .9, m, m * .6); ell(c, i % 4 ? col : lit(col, .4), u, v, m, m * .85); } }
   if (R() < .22) for (const [X, Y] of spots(1)) stone(c, X, Y, 3 + R() * 2.4, P);
 }
 function stone(c, x, y, s, P) { ell(c, SH, x + s * .8, y + s * .2, s * 1.4, s * .5); const r = lit(P.rock, .12); poly(c, dim(r, .35), x - s, y, x - s * .7, y - s * .7, x + s * .2, y - s, x + s, y - s * .3, x + s * .9, y + s * .2); poly(c, lit(r, .4), x - s, y, x - s * .7, y - s * .7, x + s * .2, y - s, x + s * .1, y - s * .3, x - s * .4, y + s * .1); }
@@ -143,9 +144,9 @@ function reeds(c, x, y, h, P, i) { c.lineCap = 'round'; for (const [u, l, t] of 
 function drift(c, x, y, w) { blob(c, '#7886ce', x + w * .3, y + w * .16, w * 1.5, w * .5, .5); blob(c, '#ffffff', x - w * .1, y - w * .05, w * 1.5, w * .46, 1); }
 
 // ---- Fog ----
-const SKY = [['#7fa99c', '#dfe8c8', '#2c5551'], ['#b98468', '#ffdcae', '#5a3028'], ['#8794bd', '#f3e6ea', '#3a4468'], ['#7fb0b2', '#f6eed2', '#1d5466']]; // mid, sunlit top, underside
+const SKY = [['#7fa99c', '#dfe8c8', '#2c5551'], ['#b98468', '#ffdcae', '#5a3028'], ['#8794bd', '#f3e6ea', '#3a4468'], ['#7fb0b2', '#f6eed2', '#1d5466'], ['#a08c8c', '#f6d9b8', '#4a3640'], ['#5f56a8', '#e2b4e6', '#1c1850']]; // mid, sunlit top, underside
 function cloud(a, n, far) {
-  const f0 = palOf(a).fog, q = v => far ? mix(v, f0, .52) : v, [m, l, u] = SKY[a].map(q); return cut('cloud' + LOOK + a + n + !!far, 150, 92, 75, 54, 1, (c, R) => {
+  const f0 = palOf(a).fog, q = v => far ? mix(v, f0, .52) : v, [m, l, u] = SKY[a].map(q); return cut('cloud' + a + n + !!far, 150, 92, 75, 54, 1, (c, R) => {
     const B = [], z = 4 + n % 2; for (let i = 0; i < z; i++) { const t = i / (z - 1) * 2 - 1, r = (1 - t * t * .3) * (20 + R() * 10); B.push([t * 36, 8 - r * .5 + (R() - .5) * 5, r]); } B.push([(R() - .5) * 40, -15 - R() * 6, 17 + R() * 7]);
     const go = (col, dx, dy, q, al, h) => { for (const [x, y, r] of B) { const X = x + dx * r, Y = y + dy * r, e = r * q, g = c.createRadialGradient(X, Y, e * h, X, Y, e); g.addColorStop(0, alpha(toHex(col), al)); g.addColorStop(.6, alpha(toHex(col), al * .42)); g.addColorStop(1, alpha(toHex(col), 0)); c.fillStyle = g; c.fillRect(X - e, Y - e, e * 2, e * 2); } };
     go(u, .12, .24, 1.36, .95, .3); go(m, 0, 0, 1.12, .8, .5); go(mix(m, l, .45), -.14, -.24, .86, .5, .2); go(l, -.24, -.44, .62, .5, 0);
@@ -166,8 +167,9 @@ function banks(c, a, ks, seen) { // cloud lies along the edge of the known, thic
 }
 // Four kinds of unknown: pinewoods in mist, a sea of dunes, ranges in cloud, a chart with nothing on it yet
 function unknown(c, a, P, r, wrap) {
-  const [m, l, u] = SKY[a], rows = [12, 15, 12, 0][a], amp = [26, 34, 30][a];
-  if (a === 3) {
+  if (a > 3) return lateUnknown(c, a, P, r, wrap);
+  const [m, l, u] = SKY[a], rows = [12, 15, 12, 0][era(a)], amp = [26, 34, 30][era(a)];
+  if (a > 2) {
     for (let i = 0; i < 40; i++) { const x = r() * FT, y = r() * FT, w = 120 + r() * 200, d = i % 2; wrap(() => { const g = c.createRadialGradient(0, 0, 0, 0, 0, w); c.save(); c.translate(x, y); c.scale(1, .5); g.addColorStop(0, alpha(d ? '#3a93a0' : '#06283a', .2)); g.addColorStop(1, alpha(d ? '#3a93a0' : '#06283a', 0)); c.fillStyle = g; c.fillRect(-w, -w, w * 2, w * 2); c.restore(); }); }
     rhumb(c, P, wrap, '#2f7f92', '#7cc0bf'); c.lineCap = 'round';
     for (let i = 0; i < 260; i++) { const x = r() * FT, y = r() * FT, w = 9 + r() * 15, al = .1 + r() * .2; wrap(() => { c.strokeStyle = alpha('#9adcd6', al); c.lineWidth = 1.5; c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x - w * .5, y - w * .4, x, y); c.quadraticCurveTo(x + w * .5, y - w * .4, x + w, y); c.stroke(); }); }

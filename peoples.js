@@ -5,11 +5,11 @@
 // There is no edge to the world. Past the age's radius the land keeps generating as people walk into it,
 // but anyone who ends a turn out there is on their own. Holding land pushes the frontier out by three spaces.
 const EDGE = G => G.R + 14;
-const noiseE = (G, g, q, r) => { const d = dist(q, r); return fbm(HX(q, r) * g.fq + 50, HY(q, r) * g.fq + 50, g.s) + .3 * Math.exp(-((d / (G.age === 3 ? 4.6 : 3.4)) ** 2)); };
+const noiseE = (G, g, q, r) => { const d = dist(q, r); return fbm(HX(q, r) * g.fq + 50, HY(q, r) * g.fq + 50, g.s) + .3 * Math.exp(-((d / (G.age > 2 ? 4.6 : 3.4)) ** 2)); };
 const noiseM = (g, q, r) => fbm(HX(q, r) * g.fq + 90, HY(q, r) * g.fq + 20, g.s + 99);
 function genOf(G) { // older saves have no stored thresholds, so measure them again
   if (G.gen) return G.gen;
-  const g = { s: (G.seed ^ (G.age * 7919)) & 0xffffff, fq: [.34, .3, .25, .23][G.age] }, e = [], m = [], R = G.R;
+  const g = { s: (G.seed ^ (G.age * 7919)) & 0xffffff, fq: [.34, .3, .25, .23, .24, .3][G.age] }, e = [], m = [], R = G.R;
   for (let q = -R; q <= R; q++) for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) { e.push(noiseE(G, g, q, r)); m.push(noiseM(g, q, r)); }
   e.sort((a, b) => a - b); m.sort((a, b) => a - b); const n = e.length, w = AGES[G.age].water;
   return G.gen = Object.assign(g, { w: e[Math.floor(n * w)], sw: e[Math.floor(n * (w + .07))], hl: e[Math.floor(n * .8)], mt: e[Math.floor(n * .925)], hi: m[Math.floor(n * .62)], lo: m[Math.floor(n * .17)] });
@@ -136,7 +136,7 @@ function expand(G, r, old) { // old: land they already had when the age began
 }
 // A place far enough away to need settlers
 function homestead(G, r) {
-  const own = landOf(G, r), far = (G.age === 3 ? 8 : 4 + G.age) + difOf(G).room, me = mine(G); let best, bv = -99;
+  const own = landOf(G, r), far = (G.age > 2 ? 8 : 4 + G.age) + difOf(G).room, me = mine(G); let best, bv = -99;
   const o = shuffle(G, cellsOf(G).filter(c => !c.own && c.t !== 'water' && c.t !== 'mtn' && !c.site && dist(c.q, c.r) <= G.R && dist(c.q, c.r) > 3 && kd(K(c.q, c.r), r.seat) <= far + 3)).slice(0, 30);
   for (const c of o) { const k = K(c.q, c.r), n = Math.min(...own.map(x => dist(x.q, x.r, c.q, c.r))); if (n < 2 || n > far || !difOf(G).crowd && me.some(x => dist(x.q, x.r, c.q, c.r) < 2) || taken(G, k)) continue; const v = lure(G, r, c); if (v > bv) { bv = v; best = k; } }
   return best;
@@ -176,16 +176,16 @@ function workBy(G, r, keep = 0) { // one building paid for, or improved. It stan
   const cost = buildBy(G, r, c); if (S.goods < cost + keep) return false; S.goods -= cost; r.made = (r.made || 0) + 1; c.wip = c.b ? { f: c.b, up: 1, by: r.id } : { f, by: r.id }; delete c.ruin;
   if (c.seen && r.met && c.wip.f === 'w' && mine(G).some(m => dist(m.q, m.r, c.q, c.r) <= 3)) say(G, `The ${r.name} are ${c.b ? 'strengthening' : 'raising'} ${anA(AGES[G.age].b.w)} near you`, 'w'); return true;
 }
-const anA = n => { n = n.toLowerCase().replace(/s$/, ''); return (/^[aeiou]/.test(n) ? 'an ' : 'a ') + n; };
+const anA = n => { n = n.toLowerCase().replace(/s$/, ''); return (/^(?!uni)[aeiou]/.test(n) ? 'an ' : 'a ') + n; };
 function finishBy(G, r) { // what they paid for last turn stands now
   for (const c of landOf(G, r)) if (c.wip) { const { f, up, by } = c.wip; delete c.wip; if (by !== r.id || !c.b !== !up) continue; if (up) c.tier++; else { c.b = f; c.tier = 1; }
-    r.str += [.08, .22, .5, 1.1][G.age] * (f === 'w' ? 1.5 : 1); r.works = (r.works || 0) + 1; if (c.seen && r.met) log(G, `The ${r.name} ${up ? 'strengthened' : 'raised'} ${anA(AGES[G.age].b[f])}.`); }
+    r.str += [.08, .22, .5, 1.1, 2, 3.6][G.age] * (f === 'w' ? 1.5 : 1); r.works = (r.works || 0) + 1; if (c.seen && r.met) log(G, `The ${r.name} ${up ? 'strengthened' : 'raised'} ${anA(AGES[G.age].b[f])}.`); }
 }
 function earnBy(G, r) { // the turn's income, and what happens when it is not enough
   const S = storeOf(G, r), y = incomeBy(G, r); S.food += y[0]; S.goods += y[1]; S.lore = Math.max(0, S.lore + y[2]);
   if (S.food < 0) { S.food = 0; const [a, b] = UK(r.seat), c = landOf(G, r).filter(c => !c.b && !c.wip).sort((x, z) => dist(z.q, z.r, a, b) - dist(x.q, x.r, a, b))[0]; if (c) { c.own = null; if (r.met) news(G, K(c.q, c.r), `Hunger: the ${r.name} have given up a space`, 'g'); } }
   if (S.goods < 0) { S.goods = 0; const u = G.units.filter(u => u.own === r.id).pop(); if (u) drop(G, u); }
-  const need = (10 + 6 * (r.wit || 0)) * cs(G); if (S.lore >= need) { S.lore -= need; r.wit = (r.wit || 0) + 1; r.str += [.7, 2.4, 5.5, 12][G.age] * difOf(G).str; }
+  const need = (10 + 6 * (r.wit || 0)) * cs(G); if (S.lore >= need) { S.lore -= need; r.wit = (r.wit || 0) + 1; r.str += [.7, 2.4, 5.5, 12, 23, 42][G.age] * difOf(G).str; }
 }
 function nearFoe(G, r) { // the space of theirs that one of your warbands is closest to
   const own = landOf(G, r); let best, bd = 3; for (const p of G.parties) if (p.kind === 'war' || !G.age && r.mood < 0) for (const c of own) { const d = dist(p.q, p.r, c.q, c.r); if (d < bd) { bd = d; best = K(c.q, c.r); } } return best;

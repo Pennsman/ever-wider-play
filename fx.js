@@ -37,7 +37,6 @@ const FX = (() => {
   const sunlit = cold => spr('l' + cold, 96, 96, c => { const a = c.createRadialGradient(4, 0, 4, 4, 0, 110); a.addColorStop(0, cold ? 'rgba(236,246,255,.8)' : 'rgba(255,226,150,.95)'); a.addColorStop(.5, cold ? 'rgba(226,238,255,.35)' : 'rgba(255,208,128,.55)'); a.addColorStop(1, 'rgba(255,200,120,0)'); c.fillStyle = a; c.fillRect(0, 0, 96, 96); const b = c.createRadialGradient(16, 10, 58, 16, 10, 124); b.addColorStop(0, 'rgba(44,34,120,0)'); b.addColorStop(1, 'rgba(44,34,120,.78)'); c.fillStyle = b; c.fillRect(0, 0, 96, 96); });
   const sun = (c, W, H, cold) => { c.globalCompositeOperation = 'soft-light'; c.drawImage(sunlit(cold ? 1 : 0), 0, 0, W, H); c.globalCompositeOperation = 'source-over'; };
   const rays = () => spr('rays', 256, 256, c => { const R = seeded('rays', 4); c.translate(-20, -26); for (let i = 0; i < 6; i++) { const g = .34 + i * .19 + R() * .07, w = .03 + R() * .05, L = c.createRadialGradient(0, 0, 30, 0, 0, 310); L.addColorStop(0, 'rgba(255,232,176,.26)'); L.addColorStop(.5, 'rgba(255,226,160,.13)'); L.addColorStop(1, 'rgba(255,220,150,0)'); c.fillStyle = L; for (const m of [1, .8, .6, .4, .2]) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(g - w * m) * 340, Math.sin(g - w * m) * 340); c.lineTo(Math.cos(g + w * m) * 340, Math.sin(g + w * m) * 340); c.fill(); } } });
-  const paper = () => spr('paper', 128, 128, c => { const g = c.createRadialGradient(64, 64, 52, 64, 64, 96); g.addColorStop(0, 'rgba(58,30,12,0)'); g.addColorStop(1, 'rgba(58,30,12,.34)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
   const put = (c, s, x, y, w, h = w) => c.drawImage(s, x - w / 2, y - h / 2, w, h);
 
   // ---- What the map gives the weather to work with, worked out when the map is painted ----
@@ -48,16 +47,15 @@ const FX = (() => {
       o.n++; if (e.t === 'water') o.water.push([x, y, h]); else if (e.t === 'forest' && h < .42) o.leaf.push([x, y, h / .42]); if (e.b === 'm' || e.b === 'seat') o.ember.push([x, y, h]); }
     return o;
   }
-  const flying = LOOK => LOOK !== 'ink';
   const wrapAll = (V, pw, ph, mx, my, t, vx, vy, n, f) => { const x0 = V.x - V.w - mx, x1 = V.x + V.w + mx, y0 = V.y - V.h - my, y1 = V.y + V.h + my; for (let i = 0; i < n; i++) { const X = hash('sky', i) * pw + t * vx, Y = ((i + hash('sky', i + 50) * .7) / n) * ph + t * vy; for (let x = X + Math.floor((x0 - X) / pw + 1) * pw; x < x1; x += pw) for (let y = Y + Math.floor((y0 - Y) / ph + 1) * ph; y < y1; y += ph) f(x, y, i); } };
 
   // Under the people: mist at the edge of what is known, sun on water, and the shadows of clouds
   function ground(c, G, map, t, V) {
     if (still) t = 40000; const L = map.fx || (map.fx = scan(G)), base = c.globalAlpha, P = palOf(G.age), inV = (x, y, m) => x > V.x - V.w - m && x < V.x + V.w + m && y > V.y - V.h - m && y < V.y + V.h + m;
-    const fog = puff(LOOK === 'ink' ? P.fog : mix(P.fog, LOOK === 'pap' ? P.fog2 : '#ffffff', LOOK === 'pap' ? .8 : .16)); let i = 0;
+    const fog = puff(mix(P.fog, '#ffffff', .16)); let i = 0;
     for (const [x, y, h] of L.edge) if (inV(x, y, 110)) { const g = h * TAU + t / 9000, m = 150 + Math.sin(t / 3800 + h * 9) * 22; c.globalAlpha = base * (.42 + Math.sin(t / 5200 + h * 20) * .13); put(c, fog, x + Math.cos(g) * 13, y + Math.sin(g * 1.3) * 9, m * 1.2, m * .82); }
-    if (flying(LOOK)) { const s = glint(); for (const [x, y, h] of L.water) if (inV(x, y, 40)) for (i = 0; i < 3; i++) { const T = t / 2600 + h * 7 + i * .37, n = Math.floor(T), u = (T - n) * 3.4; if (u > 1) continue; const q = Math.sin(u * Math.PI), z = 5 + q * 9; c.globalAlpha = base * q * .85; put(c, s, x + (hash('gl' + i, n + (h * 999 | 0)) - .5) * S * 1.35, y + (hash('gm' + i, n + (h * 999 | 0)) - .5) * S * 1.2, z * 1.25, z); } }
-    if (LOOK === 'dio') wrapAll(V, 2300, 1500, 420, 260, t, .011, .0036, 4, (x, y, i) => { c.globalAlpha = base * .27; put(c, gloom(i % 3), x, y, 760 + i * 60, 420 + i * 30); });
+    { const s = glint(); for (const [x, y, h] of L.water) if (inV(x, y, 40)) for (i = 0; i < 3; i++) { const T = t / 2600 + h * 7 + i * .37, n = Math.floor(T), u = (T - n) * 3.4; if (u > 1) continue; const q = Math.sin(u * Math.PI), z = 5 + q * 9; c.globalAlpha = base * q * .85; put(c, s, x + (hash('gl' + i, n + (h * 999 | 0)) - .5) * S * 1.35, y + (hash('gm' + i, n + (h * 999 | 0)) - .5) * S * 1.2, z * 1.25, z); } }
+    wrapAll(V, 2300, 1500, 420, 260, t, .011, .0036, 4, (x, y, i) => { c.globalAlpha = base * .27; put(c, gloom(i % 3), x, y, 760 + i * 60, 420 + i * 30); });
     c.globalAlpha = base;
   }
   // Over the people: leaves, embers, birds, high cloud and the light itself
@@ -65,25 +63,25 @@ const FX = (() => {
   function air(c, G, map, t, V, W, H, dpr) {
     const L = map.fx || (map.fx = scan(G)), base = c.globalAlpha, a = G.age, cold = isWinter(G), tt = still ? 40000 : t, inV = (x, y, m) => x > V.x - V.w - m && x < V.x + V.w + m && y > V.y - V.h - m && y < V.y + V.h + m;
     if (!still) {
-      if (!cold && V.z > .5) for (const [x, y, h] of L.leaf) if (inV(x, y, 60)) { const u = (t / (6200 + h * 2600) + h * 5) % 1, X = x - 14 + u * 62 + Math.sin(u * 9 + h * 7) * 9, Y = y - 22 + u * 46 + Math.sin(u * 14) * 3; c.save(); c.globalAlpha = base * Math.min(1, u * 8, (1 - u) * 4) * .95; c.translate(X, Y); c.rotate(u * 9 + h * 6); c.scale(1, .35 + Math.abs(Math.sin(t / 260 + h * 40)) * .65); c.fillStyle = [['#e9c14e', '#d98a3a', '#a9c25a'], ['#d8a53a', '#b9682e', '#c9c05a'], ['#c8503a', '#e0913a', '#d8b24a'], ['#f3b9c4', '#fff0ea', '#e9a9b8']][a][h * 97 % 3 | 0]; c.beginPath(); c.moveTo(-3.4, 0); c.quadraticCurveTo(0, -3.2, 3.6, 0); c.quadraticCurveTo(0, 3.2, -3.4, 0); c.fill(); c.restore(); }
+      if (!cold && V.z > .5) for (const [x, y, h] of L.leaf) if (inV(x, y, 60)) { const u = (t / (6200 + h * 2600) + h * 5) % 1, X = x - 14 + u * 62 + Math.sin(u * 9 + h * 7) * 9, Y = y - 22 + u * 46 + Math.sin(u * 14) * 3; c.save(); c.globalAlpha = base * Math.min(1, u * 8, (1 - u) * 4) * .95; c.translate(X, Y); c.rotate(u * 9 + h * 6); c.scale(1, .35 + Math.abs(Math.sin(t / 260 + h * 40)) * .65); c.fillStyle = [['#e9c14e', '#d98a3a', '#a9c25a'], ['#d8a53a', '#b9682e', '#c9c05a'], ['#c8503a', '#e0913a', '#d8b24a'], ['#f3b9c4', '#fff0ea', '#e9a9b8']][era(a)][h * 97 % 3 | 0]; c.beginPath(); c.moveTo(-3.4, 0); c.quadraticCurveTo(0, -3.2, 3.6, 0); c.quadraticCurveTo(0, 3.2, -3.4, 0); c.fill(); c.restore(); }
       if (V.z > .6) { const g = glow('#ffb24a'); for (const [x, y, h] of L.ember) if (inV(x, y, 60)) for (let j = 0; j < 4; j++) { const u = (t / (2600 + j * 420) + h * 3 + j * .27) % 1; c.globalAlpha = base * Math.min(1, u * 7) * (1 - u) * .95; put(c, g, x + (hash('em', j + (h * 99 | 0)) - .5) * 26 + Math.sin(u * 7 + j) * 5 + u * 12, y - 8 - u * 46, 6.5 - u * 3); } }
       flock(c, a, t, V);
     }
     c.save(); c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (LOOK === 'dio') { // clouds sit nearer than the ground, so they slide a little faster, and keep to the rim of the view
+    { // clouds sit nearer than the ground, so they slide a little faster, and keep to the rim of the view
       const far = Math.max(0, Math.min(1, (1.5 - V.z) / .9)); if (far) wrapAll(V, 2300, 1500, 700, 420, tt, .011, .0036, 4, (x, y, i) => { const X = (x - V.x) * V.z * 1.16 + W / 2 - 90, Y = (y - V.y) * V.z * 1.16 + H / 2 - 120, d = Math.max(Math.abs(X / W - .5), Math.abs(Y / H - .5)) * 2, al = ez((d - .5) / .6) * (.34 + far * .4); if (al < .02) return; c.globalAlpha = base * al; put(c, cloud(i % 3), X, Y, (620 + i * 50) * V.z * 1.1, (340 + i * 26) * V.z * 1.1); });
       c.globalAlpha = base; sun(c, W, H, cold); if (!cold) { c.globalAlpha = base * (.15 + Math.sin(tt / 5300) * .04) * (.3 + .7 * Math.min(1, L.n / 90)); c.globalCompositeOperation = 'lighter'; const r = Math.max(W, H * 1.1) * .95; c.drawImage(rays(), 0, 0, r, r); c.globalCompositeOperation = 'source-over'; }
-    } else if (LOOK === 'ink') { c.globalAlpha = base; c.drawImage(paper(), 0, 0, W, H); }
+    }
     if (!still) motes(c, a, t, V, W, H, base, cold); c.restore(); c.globalAlpha = base;
   }
   function motes(c, a, t, V, W, H, base, cold) { // dust in the sun, fireflies at dusk, big flakes in winter: a loose layer in front of everything
-    if (LOOK === 'ink') return; const n = cold ? 34 : LOOK === 'pap' ? 28 : 16, s = glow(cold ? '#ffffff' : LOOK === 'pap' ? '#ffd27a' : '#fff2c4');
+    const n = cold ? 34 : 16, s = glow(cold ? '#ffffff' : '#fff2c4');
     for (let i = 0; i < n; i++) { const d = .5 + i % 5 * .22, h = hash('mo', i), x = ((h * W * 1.4 + t * .009 * d + Math.sin(t / 2300 + i) * 22 - V.x * V.z * .22 * d) % (W + 60) + W + 60) % (W + 60) - 30, y = ((hash('mo', i + 200) * H * 1.3 + (cold ? t * .03 * d : -t * .004 * d + Math.sin(t / 1900 + i * 2) * 16) - V.y * V.z * .22 * d) % (H + 60) + H + 60) % (H + 60) - 30, k = cold ? .8 : .2 + .8 * Math.max(0, Math.sin(t / 1500 + i * 2.4)) ** 2; c.globalAlpha = base * k * (cold ? .8 : .75) * (cold ? 1 : .4 + .6 * (1 - y / H)); put(c, s, x, y, (cold ? 7 : 5.5) + d * 6); }
   }
-  const FLY = [['#4a4238', 5], ['#5b3b2c', 6], ['#2c3346', 7], ['#ffffff', 6]];
+  const FLY = [['#4a4238', 5], ['#5b3b2c', 6], ['#2c3346', 7], ['#ffffff', 6], ['#3a3038', 7], ['#e8e2ff', 7]];
   function flock(c, a, t, V) {
     flocks = flocks.filter(b => t - b.t < 40000 && t >= b.t); if (flocks.length < 2 && Math.random() < .004) flocks.push({ x: V.x - V.w - 60, y: V.y + (Math.random() * 1.3 - .75) * V.h, t, v: .055 + Math.random() * .025, g: Math.random() * .24 - .06, s: Math.random() * 9 });
-    const [col0, n] = FLY[a], col = LOOK === 'ink' ? palOf(a).pen : LOOK === 'pap' ? '#f3e6c8' : col0;
+    const [col, n] = FLY[a];
     for (const b of flocks) { const u = (t - b.t) * b.v, wing = i => { const f = Math.sin(t / (150 + i % 3 * 14) + i * 1.9 + b.s); return t / 1000 % 9 > 6.5 ? .25 : f; }; if (b.x + u > V.x + V.w + 200) { b.t = -1e9; continue; }
       const at = i => { const w = i % 2 ? 1 : -1, r = Math.ceil(i / 2); return [b.x + u - r * 14 + Math.sin(t / 900 + i) * 2.4, b.y + u * b.g + w * r * 9 + Math.sin(t / 700 + i * 2) * 2]; };
       c.fillStyle = 'rgba(30,28,70,.16)'; for (let i = 0; i < n; i++) { const [x, y] = at(i); c.beginPath(); c.ellipse(x + 44, y + 58, 6, 2.2, 0, 0, TAU); c.fill(); }
@@ -105,7 +103,7 @@ const FX = (() => {
   function gain(x, y, list, o = {}) { if (!list.length) return; const s = tag(list), z = o.z || 1; if (!o.wait) { const n = now() - lastG[2] < 1300 && lastG[0] === x && lastG[1] === y ? lastG[3] + 1 : 0; lastG = [x, y, now(), n]; y -= n % 4 * 22 * z; } add(o.ms || 1700, (c, u) => { const e = out(u * 1.5), p = Math.min(1, u * 7); c.globalAlpha = Math.min(1, (1 - u) * 3); put(c, s, x, y - 12 - e * 24, s.w * z * (.6 + back(p) * .4), s.h * z * (.6 + back(p) * .4)); }, o); }
 
   // ---- The moments themselves ----
-  const DUST = ['#e9dcb0', '#ecc48c', '#ddd6c6', '#f0e2bd'];
+  const DUST = ['#e9dcb0', '#ecc48c', '#ddd6c6', '#f0e2bd', '#d8c4b4', '#d8d0ff'];
   function settled(k, col, a) { // a flag goes in, the ground answers
     const [x, y] = pxk(k); ring(x, y + 8, '#ffffff', S * 1.5, 1000, { wait: still ? 0 : 170 }, 4); ring(x, y + 8, col, S * 1.15, 900, { wait: still ? 0 : 260 }, 7); if (still) return;
     add(900, (c, u) => { hexPath(c, x, y, S * (.4 + .6 * out(u * 1.6))); c.globalAlpha = .5 * (1 - u); c.fillStyle = col; c.fill(); }, { low: 1, wait: 120 }); dust(x, y + 10, DUST[a], 10, 34, 1000, { wait: 150 });

@@ -548,6 +548,247 @@ EVENTS.push(
   ...unpack.book(DAYS, ([n, x, ...o], a) => ({ a, n, x, o: o.map(unpack.opt) })),
 );
 const TRIALS = TRIAL.map(T => [T]);
-unpack.book(TESTS, ([n, x, a, b, good, win, lose], g) => { const w = s => { const [t, m, v] = s.split('|'); return [t, m, +v]; }, [e, f] = good.split('|'); TRIALS[g].push({ n, x, a: w(a), b: w(b), good: unpack.eff(e), f, win, lose }); });
-const TURNS = [[4, 9], [3, 6, 10], [3, 7, 10], [4, 9]]; // when a turning point comes
+const testing = (B, from) => unpack.book(B, ([n, x, a, b, good, win, lose], g) => { const w = s => { const [t, m, v] = s.split('|'); return [t, m, +v]; }, [e, f] = good.split('|'); TRIALS[g + from].push({ n, x, a: w(a), b: w(b), good: unpack.eff(e), f, win, lose }); });
+testing(TESTS, 0);
+const TURNS = [[4, 9], [3, 6, 10], [3, 7, 10], [4, 9], [3, 7, 10], [4, 9]]; // when a turning point comes
 const named = s => !!s && s.s !== undefined && !SITES[s.s].m; // a find that will leave its name on the map
+
+// ---- The last two ages: Steam and Stars. Same shorthand. Kept apart, and added after everything else, so that older saves keep their numbers. ----
+const LATER = {
+  meet: [`
+The Train That Would Not Stop~It has been going round the lake since Tuesday. The passengers wave each time, a little less.~Run alongside and explain the brake|m1 l3|t~Sell sandwiches at the bend|g8|t
+The Photographer~She needs everyone to hold still for eight minutes. A sheep has ruined the last eleven attempts.~Hold still|l7|l~Hold the sheep|f7|g
+The Telegraph Bird~A crow has learned to tap. It has been sending the word "bread" to the capital for a month.~Send bread|m1 l4|g~Hire the crow|r5|t
+The Bone Wagon~Two professors, one skeleton, and a disagreement about which end the head goes on.~Try it at the tail|l8|l~Sell tickets to the argument|g8|t
+The Stationmaster of Nowhere~No town. No trains. A swept platform, a polished clock, and geraniums.~Send him a train|c1|t~Set your watch by him|l7|l
+The Boiler Choir~Eleven boilers, each tuned to a different note. The night shift does requests.~Request something slow|l7|l~Learn how they are tuned|g8|m
+The Mechanical Horse~It is faster than a horse, stronger than a horse, and afraid of horses.~Buy it|g-2 v1|m~Introduce it to a horse|l7|l
+The Umbrella Regiment~A clerk has shipped nine hundred umbrellas to the front. Morale has never been better.~Keep them|w8|w~Exchange them for rifles, sadly|w5 g3|m
+The Bicycle Postwoman~She has ridden over a mountain range with one letter. It is a bill.~Pay it|g-1 m2|t~Ask her which way she came|r5|t
+The Bathing Machine~It has rolled out to sea with a bishop in it.~Row after him|m2|t~Follow, at a respectful distance|r4 l2|l
+The Moving Pavement~It was built for the exhibition, and nobody has the heart to turn it off. People come and stand on it to think.~Stand on it|l7|l~Charge a penny|g8|t
+The Tea Clipper's Last Race~The steamer will win. Everybody knows that the steamer will win. The whole coast has come to cheer for the clipper.~Cheer|l7|l~Bet on the clipper|40?g17:g-2|t~Bet on the steamer|g6|m
+The Lady Mountaineer~She is at the top already, in a skirt, eating a cheese sandwich.~Ask about the view|r5|t~Ask about the sandwich|f8|g
+The Lost Umbrella Office~Four hundred thousand umbrellas, and a man who remembers each of them.~Look for yours|l7|l~Buy the unclaimed ones|g8|t
+The Rain Salesman~He has a cannon, a kite, and a jar of powder. It has started raining, but he has not started yet.~Pay him anyway|f8|g~Ask what is in the jar|l7|l
+The Diving Bell~They have been down there for two days. A message has just come up on a string: SEND CHAIRS.~Send chairs|l8|l~Send a table, too, and join them|60?g13:h1|m
+The Runaway Balloon~One goat, one chicken, one duck, all perfectly calm.~Follow it|r5|t~Hire the goat|l7|l
+The Coffee Strike~The mill has stopped. Four hundred people are sitting on the grass, and all they want is a kettle.~Give them a kettle|g8|m~Give them a kettle and a garden|f4 m1|g
+The Glass Eel~It lights a small lamp when it is annoyed. The professor has built a great many small lamps.~Light the laboratory|l8|l~Light the street|g8|m
+The Tunnel From Both Ends~The two gangs have just met in the middle. They are out by the width of a hand, and everyone is crying.~Shake hands through the gap|m2|t~Ride the first train|v1|t
+The Seed Catalogue~Four hundred pages of tomatoes. The descriptions are, frankly, romantic.~Order everything|f8|g~Hire the author|l7|l
+The Sleepwalking Town~They get up at three and walk to the river in a line. By day, no one will discuss it.~Walk with them|55?l13:h1|l~Put up a railing|c1|m
+The Printer's Devil~He is nine. He has changed one letter in every newspaper in the country, and is waiting to see who notices.~Notice|l7|l~Promote him|g8|m
+The Iron Whale~It is a submarine. It is mostly a barrel. The inventor's husband is standing on the bank with a rope and an expression.~Go for a ride|50?r10:h1|t~Buy the plans|w8|w
+The Cat on the Payroll~The ironworks has paid her a penny a week for eleven years. She has never drawn any of it.~Give her a rise|l5 m1|l~Learn her methods|f7|g
+The Buried Train~A landslide covered it a generation ago. You can hear someone inside, very faintly, still announcing the stops.~Dig|60?g14:h1|m~Buy a ticket|l8|l
+The Balloon Wedding~The bride says yes. The rope says no.~Catch the rope|m2|t~Wave|r4|t~Eat the cake|f8|g
+The Honest Advertisement~"Our soap is adequate." The queue goes round the block.~Join the queue|g8|t~Frame it|l7|l
+The Man Who Counts Birds~He began at dawn, forty years ago. He would be glad if you did not talk just now.~Count the ones behind him|l8|l~Bring him lunch|m1 f4|g
+The Travelling Dentist~He has a brass band with him, to cover the noise.~Be brave|60?l12:h1|l~Hire the band|w8|w
+The Snowed-In Express~Nine days. They have elected a president, and held two weddings.~Dig them out|m2|t~Trade for the wine|g8|t
+The Weather Prophet~His knee has never been wrong. The Bureau would like to borrow it.~Listen to the knee|f8|g~Build a Bureau round it|l7|l
+The Museum of Small Failures~A flying bicycle. A square wheel. Self-stirring soup.~Donate something of your own|l8|l~Fix the bicycle|45?v1:h1|m
+The Night Mail~It throws the sacks out without slowing down. The whole village plays goalkeeper.~Catch|g8|t~Read the postcards|l7|l
+The Miners' Canary~It has retired. It has a cottage, a pension and eleven nephews.~Visit|l7|l~Ask where the good seam is|g8|m
+The Difference Engine~It fills a barn, and it has just worked out the answer. Nobody wrote down the question.~Work backwards|l8|l~Have it do the accounts|g8|t
+The Deserters~Two uniforms, two sides, one camp, and an excellent stew.~Eat, and see nothing|f5 m1|g~Sign them up|w8|w
+The Elephant on the Bridge~The circus says that if it will hold the elephant, it will hold a train. The elephant is considering this.~Go first|m1 l4|l~Wait for the elephant|g8|m
+The Pigeon Colonel~She has sixty birds and a perfect record. The generals have a telegraph that does not work in the rain.~Promote the pigeons|w8|w~Learn their routes|r5|t
+The Lamplighter~The street is electric now. He still walks it at dusk with his pole, and the children still follow him.~Walk with him|l7|l~Let him throw the switch|m2|l
+The Patent Queue~A woman with a machine that peels one egg has been waiting behind a man with a machine that unpeels one.~Introduce them|g8|m~Buy eggs|f8|g
+The Quiet Dynamo~It has been humming the founding song. The engineers have checked. It is not supposed to know it.~Sing along|l8|l~Build another|g8|m
+The Allotment War~It is about a marrow. There have been two arrests.~Judge the marrow|f8|g~Annex the allotments|c1|w
+The Sandwich Airship~It has come down for bread. The captain would rather not go into it.~Share yours|f-2 r7|t~Go up with them|50?r11:h1|t
+The Deaf Composer's Piano~Her neighbours have asked for it to stop. Her neighbours' children have asked for it not to.~Side with the children|l7|l~Move her next to the barracks|w8|w
+The Last Wolf~He is old, and he has been following the railway because it goes the way that the pack used to.~Let him ride|l8|l~Mark the woods as his|m1 f5|g
+The Ice-Cream Revolution~The palace has fallen to six people and a cart.~Recognise the government|m2|t~Two scoops|f8|g
+The Ghost Platform~Between the seventh and the eighth there is another, if you arrive a little tired.~Wait for the train|55?r11:h1|t~Leave a chair there|l7|l
+The Cable at the Bottom~It runs under the whole ocean, and something down there has been listening in. It would like to know how the serial ends.~Tell it|l8|l~Charge it by the word|g8|t
+The Machine That Says Please~It was meant to stamp tin. Since Friday it will not start until it is asked.~Ask|g8|m~Ask how it is feeling|l8|l
+The Hundred-Year Letter~A solicitor has been holding it for you. It is from someone in your family, and it says: turn left.~Turn left|r6|t~Keep right on|w8|w
+The Rooftop Beekeeper~Nine storeys up, forty hives, and honey that tastes of the whole city, including the gasworks.~Take a jar|f8|g~Ask what the bees think|l7|l
+The Paper Army~A general has built his whole campaign out of folded newspaper. It is a much better plan than the real one.~Use it|w8|w~Read the newspaper|l7|l
+The Travelling Library~It is a mule. Its name is Volume Two.~Borrow something|l7|l~Lend it something|m1 l3|l
+`, `
+The Lonely Lighthouse Moon~Somebody left the lamp on when they went. It has been turning for a thousand years and is overjoyed to see a ship.~Stay for tea|l8|l~Chart the reef it guards|r6|t
+The Star-Whale's Cough~She has swallowed a small moon. It is stuck. She looks at you with an eye the size of a town.~Thump her on the back|60?r12:h1|t~Sing to her|l9|l
+The Robot Who Waits~It was told to stay there. It has a small garden now, and opinions about slugs.~Tell it that it may go|l8|l~Tell it that it may stay|f9|g
+The Market in Free Fall~Nothing is on a shelf. Haggling is done while slowly turning upside down.~Buy whatever drifts past|g9|t~Sell string|g6 m1|t
+The Comet's Passenger~She got on when she was young. She comes past every seventy-six years to see how it is all going.~Tell her honestly|l9|l~Ask what she has seen|r6|t
+The Moon With a Door~It is a very ordinary door. There is a mat. The mat says NOT TODAY.~Come back tomorrow|l8|l~Knock|50?g16:h1|t
+The Seed Ship~It has been asleep since before anyone here was born, and it has just asked, in an old accent, whether it is spring.~Say yes|c1 f4|g~Say soon, and warm it up|f9|g
+The Two-Headed Ambassador~The heads disagree about you. The left one is winning.~Compliment the right one|m2|t~Take notes|l8|l
+The Dust Painters~They sweep the rings of a planet into pictures. It takes a century, and then a moon goes through it.~Watch the moon go through|l8|l~Buy some dust|g9|t
+The Echo Station~You call, and it answers in your grandmother's voice. She wants to know if you have eaten.~Tell her you have|f9|g~Ask how it knows|l9|l
+The Asteroid Shepherd~Nine hundred rocks, one dog. The dog wears a very small helmet.~Pat the dog|m2|t~Buy a rock|g9|m
+The Gravity Thief~Everything on this side of the moon is floating. A man in a long coat is walking away, heavily.~Stop him|F70:g14 w8|w~Ask him to teach you|v1|t
+The Night Garden~The flowers here open for starlight, and shut, offended, for lamps.~Put out the lamps|l8|l~Take cuttings|f9|g
+The Singing Wreck~Its hull has cracked in just the right place, and the solar wind plays it like a flute.~Leave it be|l8|l~Salvage around the tune|g9|m
+The Very Small World~One house, one tree, one woman, and a horizon you could trip over.~Walk round it with her|l8|l~Swap seeds|f9|g
+The Clock at the Edge~It runs backwards. The keeper gets a little younger every year, and has begun to worry about school.~Teach her to read again|l9|l~Set your watch|v1|t
+The Unionised Drones~They have stopped, all four thousand, in mid-air. They would like Sundays, and to know what Sundays are.~Give them Sundays|g9|m~Show them a Sunday|m1 l5|l
+The Lost Property Star~Everything that was ever dropped out of an airlock ends up going round it. There are a great many gloves.~Find your glove|l8|l~Fish for something better|55?g16:l4|t
+The Quiet Invasion~Forty ships, bristling with guns, and a polite note asking for directions.~Give directions|m2|t~Give directions to somewhere else|w13|w
+The Bakery on the Dark Side~No sun, no neighbours, and the best bread in nine systems. Nobody has asked why there.~Ask why there|l9|l~Two dozen, please|f9|g
+The Translator's Mistake~For eleven years, your anthem has been playing to them as a recipe. They have been cooking it.~Taste it|f9|g~Send a corrected copy, and an apology|m2|l
+The Shy Black Hole~It is a very small one, and it keeps moving away when you look.~Look away|l9|l~Throw it something|50?v1:g-2|t
+The Children's Ship~The grown-ups are asleep until landfall. The eldest is eleven, and runs a very tight watch.~Salute|w13|w~Tell them a story|l8|l~Leave cake|m2|g
+The Museum of All Lunches~The translation is poor. It was to be a museum of all launches.~Take the tour|l8|l~Correct the pickle exhibit|m1 f5|t
+The Tethered Cloud~A family has it on a rope. It rains on their field, and on request.~Rent the cloud|f9|g~Learn the knot|l8|l
+The Astronomer's Cat~It stares at one patch of empty sky. It has been right about this before.~Point everything at it|r7|l~Point the cat at a second patch|55?r12:l3|t
+The Second-Hand Sun~One owner, some flares. The salesman will not quite meet your eye.~Kick the tyres|45?f18:g-3|g~Walk away slowly|g9|t
+The Ice Library~Every book is a thin blue sheet, and must be read before it warms.~Read fast|l9|l~Bring gloves for everybody|m2|l
+The Duel at Zero G~They have both fired. They have both gone backwards. It may be hours before they can shoot again.~Sell refreshments|g9|t~Tie them together until they talk|m2|w
+The Beacon That Lies~It says SAFE HARBOUR. It is lonely, and there is a pile of ships.~Fix it, and leave it a friend|m1 l5|l~Strip the wrecks|g9|m
+The Planet That Rings~Hollow, and hung on nothing. When a meteor hits it, everyone within a light year feels cheerful.~Throw a rock|l8|l~Hold a festival|m2|t
+The Old Rover~It has six wheels, one eye, and three hundred years of holiday photographs that it never got to send.~Look at all of them|l9|l~Drive it home|m1 r4|t
+The Mirror Fleet~Every ship you have, the other way round. They have hailed you at the same moment.~Wave with the other hand|l9|l~Ask to trade|g9|t~Raise shields. They do, too.|w13|w
+The Weather Dome~The dial goes from DRIZZLE to TUESDAY. The village has not had a Tuesday in years.~Turn it to Tuesday|55?f17:h1|g~Oil the dial|g9|m
+The Ferryman of the Rings~He poles his flat boat through the ice, and hums. He will take you for a story.~A true one|r6|t~A better one|l8|l
+The Embassy of Moss~It has been composing its reply since your great-grandfather asked. It has reached the word "dear."~Wait|l9|l~Bring it water|m2|g
+The Zero Orchard~Apples the size of heads, growing in every direction, as there is no down to stop them.~Pick from the inside|f9|g~Ask a philosopher along|l8|l
+The Retired Warship~She has taken up knitting. The scarf is four miles long.~Try on the scarf|l8|l~Ask about the old days|w13|w
+The Comet Miners' Wedding~They have carved the hall out of ice. It will last until they reach the sun, which is the idea.~Dance|m2|t~Bring a present|g-2 m1 l7|t
+The Forgotten Colony~They think that you are the gods from the leaflet. The leaflet is a seed catalogue.~Explain|l8|l~Bring them what is on page nine|c1 m1|g
+The Philosopher's Airlock~THINK, says the sign. So far, everybody has.~Think|l9|l~Copy the sign|g9|m
+The Star With a Name on It~Somebody bought it as a birthday present, long ago, on a certificate. The great-great-grandson has come to collect.~Help him carry the certificate|l8|l~Lease it from him|g9|t
+The Wind-Up Satellite~It needs a turn every hundred years. The key is on a hook, with a list of names. Yours is next.~Wind it|l8|l~Wind it, and look through it|r6|t
+The Smugglers of Birdsong~Forty jars, wrapped in felt. On the station worlds, a blackbird costs more than gold.~Buy a blackbird|g-1 l10|l~Buy the business|g9|t
+The Moonquake Choir~They stand in a ring with one ear to the ground, and sing back whatever it says.~Join the ring|l8|l~Ask it where the iron is|g9|m
+The Slow Pirates~Their engine failed in the year of your birth. They have been attacking you ever since. They should be here by supper.~Lay places for them|m2|g~Man the walls, and yawn|w13|w
+The Paper Rocket~A child has written TO WHOEVER on the side. It has come further than any ship of yours.~Write back|l9|l~Go and see where it came from|r6|t
+The Inside-Out Zoo~The visitors are in the cages. The animals walk past, pointing.~Do a trick|f9|g~Ask to see the manager|m2|t
+The Tailor of Vacuum Suits~He will not let anyone go out dressed like that.~Be measured|w13|w~Order a hundred|g9|t
+The Lamp in the Dust~One old lamp on a post, in the middle of a grey plain, lit. There are footprints all round it, and none leading there.~Add your own|l9|l~Follow where the lamp is pointing|r7|t
+The Gardeners of the Ring~They trim the world's edge with very long shears.~Take the clippings|f9|g~Ask for a gate to be left in it|c1|g
+The Astronaut Goose~It has flown south, as geese do, and kept going.~Offer bread|f9|g~Follow the goose|r7|t
+The Sleeping Engine~It is as big as a mountain and it dreams aloud, in numbers. The village at its foot does the sums for fun.~Check their sums|l9|l~Wake it, gently|55?g17:h1|m
+The Last Telephone Box~It stands on an airless moon, and it is ringing.~Answer|l9|l~Let it ring, and take the coins|g9|t
+`],
+  place: [`
+The Great Viaduct~stones~Ninety arches, across a valley that nobody needed to cross. The view persuaded them.~Run trains over it|v1 g-2|t~Hold the opening again|l12|l
+{who}'s Junction~salt~Eleven lines meet here, and so, once a year, does everybody else.~Build the grand hotel|g13|t~Post a guard on every line|w18|w
+The Dinosaur Quarry~bones~A foot. The rest of it goes on under three farms and a church.~Dig up the rest|l13|l~Sell the teeth|g12|t
+The Crystal Palace~view~All glass, all iron, and one very confident sparrow.~Fill it with palms|f13|g~Fill it with engines|g12|m
+The Hot Springs Hotel~spring~The water smells of eggs, and cures everything except the bill.~Take the waters|f13|g~Send the regiment to recover|#hill15 w6|w
+{who}'s Deep Shaft~cave~It goes down for a mile. There is a warm wind, and, some nights, a waltz.~Follow the seam|60?g20:h1|m~Follow the waltz|l12|l
+The Lightning Tower~view~A tall thin tower, a tall thin inventor, and every bulb in the county lit without a wire.~Pay for the next one|g-2 l17|l~Light the harbours|g13|m
+The Prairie of Kites~grain~The whole town flies them on Sundays. On Mondays, they fly the postmaster.~Learn to fly|r8|t~Settle under them|c3|g
+The Painted Desert Line~rock~A railway through red rock. Nobody on the train is talking. Everyone has moved to one side.~Print it on a poster|g13|t~Get out and walk|#dry25 #hill10|w
+The Botanist's Jungle~tree~She sent back nine thousand plants, and then stopped writing. There is a neat hut, and a kettle still warm.~Bring the plants home|f13|g~Read her notes|l13|l
+The Drowned Village~spring~They made a lake for the mills. On still days you can see the steeple, and on Sundays you can hear it.~Ring back|l12|l~Turn the turbines|g13|m
+The Ironclad's Rest~ruin~She was unsinkable, and she did not sink. She simply retired up a creek, and grew trees.~Strip the plate|w18|w~Keep her as an island|l12|l
+The Old Battlefield~stones~It is all poppies now. The farmers plough around one tree.~Plant more poppies|m2|l~Walk it with the officers|#grass20 #dry10|w
+{who}'s Aerodrome~grain~A cow field, a windsock, and a shed full of canvas and hope.~Take off|r9|t~Bring the cows back|f13|g
+The Echo Works~rock~The factory closed. The noise did not.~Record it|l12|l~Open the doors again|g13|m
+`, `
+The Garden in the Crater~grain~One dome, cracked and mended, and under it the greenest acre in the sky.~Let it seed|c2 f5|g~Take a cutting of everything|f14|g
+{who}'s Landing~rock~The first footprint is still there. Somebody has put a small fence round it, and somebody else a gift shop.~Stand in it|l13|l~Keep the gift shop|g14|t
+The Whale Fall~bones~A star-whale came down here, long ago. A forest has grown along her back, and it leans the way that she was swimming.~Tell her calves|l13 m1|l~Carve the ivory they shed|g13|m
+The Glass Sea~salt~A desert that a star leaned too close to. You can see your ship in it, and yourself, and somebody standing beside you.~Turn round slowly|60?l21:h1|l~Cut lenses|g13|m
+The Well of Night~cave~A shaft in a small moon. You drop a stone, and weeks later it comes out of the sky.~Drop a letter|l13|l~Go down it|r9|t
+The Dead Gate~ruin~A ring, wide enough for a city, open on nothing. It is warm to the touch.~Walk through anyway|50?v1 l10:h1|t~Hang a bell in it|l13|l
+{who}'s Shipyard~ruin~Ribs of ships half made, by builders who had far too many arms. The tools hang in pairs of nine.~Finish one|g14|m~Finish one, and arm it|w30|w
+The Orchard of Moons~tree~Nine moonlets, one apple tree on each, and a ladder that somebody has left leaning on nothing.~Pick the farthest|f14|g~Follow the ladder|r9|t
+The Singing Rings~view~Ice, turning, a hundred thousand miles of it, and a hum too low to hear that makes everybody homesick.~Send the recording home|l13|l~Mine the quiet side|g14|m
+The Old Fort of Suns~den~Three small stars on chains, and a sentry who has not been relieved in nine thousand years.~Relieve him|w30|w~Ask who he is expecting|l13|l
+The Storm Lake~spring~A red storm, older than any country, and in the very middle of it a circle of still blue water.~Learn to ride in|#water25|w~Swim|60?f22:h1|g
+The Silent Colony~stones~Tables laid, lamps lit, and a note: GONE TO SEE WHAT IS OVER THE HILL. There is no hill.~Find the hill|r9|t~Keep the lamps lit|l13|l
+The Bazaar of Lost Hours~salt~They sell time here, in small blue bottles. An afternoon costs a morning.~Buy a whole summer|f14|g~Buy yesterday|50?l22:g-3|l
+The Red Terraces~view~Someone cut steps up the highest mountain that there is, for a creature with a stride of thirty feet.~Train on them|#mtn20 #hill15|w~Farm them|f14|g
+The Tree That Holds the Moon~tree~Its roots go round the whole of it, and meet on the other side, holding hands.~Sit under it|l13|l~Graft a branch|f8 c1|g
+`],
+  far: [`
+The City on Legs~ruin~It walks over the horizon every evening, all lamps and laundry, and nobody aboard can say who is steering.~Climb aboard|r12 l15|t~Trade as it goes past|g30|t
+The Valley That Time Mislaid~den~The ferns are as tall as steeples. Something has just picked up the guide, sniffed him, and put him down.~Stay, and draw everything|l30|l~Leave seeds, take seeds|f30|g
+`, `
+The Edge of the Drawing~view~Out here the stars have not been coloured in. There is a pencil.~Draw something|l34|l~Draw a road home|v2|t
+The First Light~rock~It set out before there was anyone to see it, and it has arrived just now, and it is for you.~Look|l34|l~Bring everybody|c5 m1|g
+`],
+  turn: [`
+The standard gauge~Eleven railways, eleven widths. At every border four hundred people get out and carry the train.~One width, everywhere|!route5|t|The one gauge. Routes pay 5 more for good.~Your width, everywhere|!mY3|m|The home gauge. Ironworks give 3 more goods for good.~Keep the muddle, tax the porters|!tY3|t|The porters' tax. Stations give 3 more goods for good.
+The Sunday question~The engines could run all seven days. The engineers have asked whether the people could.~One day of rest|!gY3|g|The quiet Sunday. Farms give 3 more food for good.~Two|!lY3|l|The long weekend. Universities give 3 more lore for good.~None|!mY3|m|The seven-day week. Ironworks give 3 more goods for good.
+The public schools~A classroom has been drawn up for every village. The bill is very long, and in excellent handwriting.~Pay all of it|!lY3|l|The free schools. Universities give 3 more lore for good.~Teach a trade|!build-12|m|The trade schools. Building is 12% cheaper for good.~Teach them to drill|!might22|w|The cadet schools. 22 might for good.
+The clean river~It has caught fire again. The fire brigade would like to know what, exactly, it is supposed to use.~Move the works|!gY3|g|The clean river act. Farms give 3 more food for good.~Pay the works to stop|!tY3|t|The river fund. Stations give 3 more goods for good.~Build a better pipe|!mY3|m|The great sewer. Ironworks give 3 more goods for good.
+The conscription~Every family has had a letter. The dog has had one too, and has reported for duty.~Everyone serves a year|!might24|w|The year of service. 24 might for good.~Only those who want to|!wY3|w|The volunteer army. Iron forts give 3 more might for good.~Send back the letters|!lY3|l|The unsent letters. Universities give 3 more lore for good.
+The world's fair~It is your turn to hold it. The last country built a tower, and has been unbearable about it.~Build a taller one|!mY3|m|The taller tower. Ironworks give 3 more goods for good.~Invite absolutely everybody|!route5|t|The open fair. Routes pay 5 more for good.~Build a very large garden|!gY3|g|The fair gardens. Farms give 3 more food for good.
+The women's march~They have filled every street in the city, wall to wall, in white, and they have brought sandwiches. They are not leaving.~Open the doors|!lY3|l|The doors were opened. Universities give 3 more lore for good.~Open the doors, and stand for election|!claim-12|g|The new parliament. Settling is 12% cheaper for good.~Open the doors, and hand over the keys to the treasury|!tY3|t|The new treasury. Stations give 3 more goods for good.
+The parks~A banker wants the last green square in the city. A nine-year-old has chained herself to a duck pond.~The nine-year-old|!gY3|g|The people's parks. Farms give 3 more food for good.~The banker, with conditions|!tY3|t|The banker's bargain. Stations give 3 more goods for good.~Make her minister of ponds|!lY3|l|The ministry of ponds. Universities give 3 more lore for good.
+The time zones~It is noon in the east, and nearly noon in the west, and the railway timetable has begun to weep.~One clock for everyone|!route5|t|Railway time. Routes pay 5 more for good.~Let every town keep its own|!lY3|l|The town clocks. Universities give 3 more lore for good.~Whatever time the army says|!might22|w|Army time. 22 might for good.
+The unknown soldier~They have brought one home, out of so many, and nobody knows whose.~A flame that is never put out|!lY3|l|The flame is still lit. Universities give 3 more lore for good.~A home for the ones who came back|!gY3|g|The soldiers' farms. Farms give 3 more food for good.~A promise about next time|!might24|w|The promise. 24 might for good.
+The company towns~They are paid in tokens, and the tokens are only good at one shop. The shop has only one kind of soup.~Pay in real money|!tY3|t|The fair wage. Stations give 3 more goods for good.~Give them the shop|!gY3|g|The co-operatives. Farms give 3 more food for good.~Give them the works|!mY3|m|The workers' mills. Ironworks give 3 more goods for good.
+`, `
+The rights of machines~It asked who would switch it back on. Nobody in the room had thought about it, and then everybody had.~They are people|!lY4|l|The thinking act. Observatories give 4 more lore for good.~They are colleagues|!mY4|m|The colleagues act. Foundries give 4 more goods for good.~Ask them|!build-15|m|They wrote it themselves. Building is 15% cheaper for good.
+The law of the Deep~Nobody owns the dark between the worlds. Everybody has begun to put up signs in it.~It belongs to all|!route7|t|The open Deep. Routes pay 7 more for good.~It belongs to whoever guards it|!might38|w|The watched Deep. 38 might for good.~It belongs to the whales|!lY4|l|The whales' Deep. Observatories give 4 more lore for good.
+The first world~People have begun to ask for it to be left alone: no ships, no lights. Just the valley, and the grass.~Make it a garden|!gY4|g|The garden world. Domes give 4 more food for good.~Make it a school|!lY4|l|The school world. Observatories give 4 more lore for good.~Leave one fire burning|!claim-15|g|The one fire. Settling is 15% cheaper for good.
+The long sleep~There is a ship that will take four hundred years to arrive. Nine thousand people have signed the list, and packed a jumper.~Send them|!claim-15|g|The sleepers. Settling is 15% cheaper for good.~Send letters after them|!lY4|l|The letters to the sleepers. Observatories give 4 more lore for good.~Send a faster ship to wait for them|!mv1|t|The ship that waited. Everyone moves 1 further for good.
+The common tongue~There are nine hundred languages on the station, and one word that everyone knows, which is "soup."~Begin with soup|!route7|t|The soup tongue. Routes pay 7 more for good.~Teach all nine hundred|!lY4|l|The nine hundred. Observatories give 4 more lore for good.~Learn to cook|!gY4|g|The common table. Domes give 4 more food for good.
+The making machine~It can make anything, out of anything. By teatime, somebody has made a second one.~Give one to every world|!mY4|m|The made worlds. Foundries give 4 more goods for good.~Only bread|!gY4|g|The bread machines. Domes give 4 more food for good.~Lock up the second one|!wY4|w|The locked machine. Shield towers give 4 more might for good.
+The council of worlds~The table is round, and forty miles across. They have asked who would like to sit where your people sit.~A farmer|!gY4|g|The farmer's seat. Domes give 4 more food for good.~A trader|!tY4|t|The trader's seat. Sky harbours give 4 more goods for good.~A child|!lY4|l|The child's seat. Observatories give 4 more lore for good.
+The disarmament~Both fleets are to be melted at the same moment. Both sides are holding a match, and looking at the other.~Light yours first|!route7|t|The first match. Routes pay 7 more for good.~Light it, and keep the shields|!wY4|w|The shield treaty. Shield towers give 4 more might for good.~Keep one ship, for whales|!might34|w|The whale guard. 34 might for good.
+The founding song~It has been sung for so long that nobody knows what half the words are. A child has asked what "winter" means.~Take her to see one|!lY4|l|The winter visits. Observatories give 4 more lore for good.~Sing it the old way|!might34|w|The old song. 34 might for good.~Let her write a verse|!mY4|m|The new verse. Foundries give 4 more goods for good.
+The answer~A message has arrived from the far edge of everything. It took so long that it is replying to a question your grandmothers asked. It says: YES.~Ask another|!lY4|l|The second question. Observatories give 4 more lore for good.~Celebrate|!gY4|g|The feast of yes. Domes give 4 more food for good.~Go and thank them|!mv1|t|The thanking voyage. Everyone moves 1 further for good.
+`],
+  days: [`
+The dinosaur's name~The museum has held a vote. The people have spoken. It is called Gerald.~Respect the vote|l13|l~Sell small Geralds|g14|t~Charge admission|g9 m1|t
+The first motor car~It has gone through the market at eleven miles an hour. Three hens have resigned.~Buy one|v1 g-3|m~Build a road for it|c2|m~Compensate the hens|f14|g
+The wrong number~{foe}'s president rang to threaten you, and got a baker in the high street. They have been talking for an hour.~Let them talk|m2|t~Listen in|w16|w~Send the president a cake|m1 f6|g
+The electric street~They turned it on at seven. Nobody went home. At midnight people were still standing there, looking at each other's faces.~Light the next one|g14|m~Turn it off again, to see the stars|l13|l~Hold a dance|m2|g
+The fog~It is yellow, it tastes of pennies, and a man has been directing traffic for two hours in what turns out to be his own kitchen.~Burn less coal|f14|g~Sell lanterns|g14|t~Practise in it|w16|w
+The moving picture~The train came straight at them, and the whole audience ran into the street. Then they queued to see it again.~Film everything|l13|l~Open forty more|g14|t~Film the army, looking tall|w16|w
+The strike breaker~He was hired to talk them back to work. He has joined, and he is very good at speeches.~Listen to one|m1 l7|l~Give them the ten pence|g14|m~Give them all the afternoon|f14|g
+The tomb~The archaeologist has found a sealed door, and written home for permission. The whole world is holding its breath.~Open it|60?l22:h1|l~Leave it sealed|m2|l~Send a photographer|g14|t
+The influenza of the bees~The hives are silent, and the orchards are standing there in blossom, waiting.~Pollinate by hand, everybody|f14|g~Send for {foe}'s bees|m2|t~Ask the university|l13|l
+The jazz~It came up the river on a boat. The academy has called it noise. The academy's foot is tapping.~Let it in everywhere|m2|t~Write it down|l13|l~March to it|w16|w
+The pilot~She has flown over the ocean, alone, with a flask and a biscuit. She would like to know if there is any more ocean.~Find her some|r10|t~Give her a squadron|w16|w~Give her a parade|m1 l7|l
+The great migration~All year they have been stepping off the boats, each holding one suitcase and somebody's address.~Find them land|c3|g~Find them work|g14|m~Learn to cook what they cook|f9 m1|g
+The parrot in parliament~It has picked up the opposition leader's favourite word, and uses it with better timing.~Let it sit|l13|l~Let it vote|50?m2:g-3|t~Send it to {foe}|w16|w
+The last horse tram~The driver has retired, and so has the horse. They have been seen together in the park, going round.~Give them the park|l13|l~Buy the stables|g14|t~Ask them to teach the cavalry|w16|w
+The mountain railway~It climbs so slowly that people get off to pick flowers, and catch it up.~Speed it up|g14|m~Slow it down|l13|l~Sell flowers|m1 f7|g
+`, `
+The dog who came back~It went up in the very first rocket, long ago, and everyone was sorry. It has just landed in the park. It wants its ball.~Throw the ball|l15|l~Ask where it has been|r11|t~Give it a medal|w26|w
+The birthday of the sun~A child has written to ask how old it is, and whether anybody has ever got it anything.~Bake something|f16|g~Sing|l15|l~Send a card, by rocket|r11|t
+The homesick colony~They have asked for one thing: a jar of rain.~Send rain|m2|g~Send a cloud|g-3 c3|m~Send a recording|l15|l
+The artificial moon~It was put up on Friday, to save on street lamps. The tides, the wolves and the poets have all complained.~Take it down|l15|l~Dim it on weekends|g16|m~Station a garrison on it|w26|w
+The long-distance call~A miner on the edge of the dark is calling home. There is a nine-year delay. She says hello, and waits.~Keep the line open|l15|l~Build a faster line|g16|t~Send her family out|c3|g
+The heat of the engines~The new engine works perfectly. It has also hatched every egg in the city.~More engines|g16|m~More hens|f16|g~Ask the hens to vote|l15|l
+The visit from {foe}~They have come nine light years, and forgotten what they were angry about on the way.~Help them to remember something nicer|m2|t~Remind them, and be ready|w26|w~Write it down for next time|l15|l
+The lost password~The whole shield is switched off until someone remembers the name of the engineer's first pet.~Ask his mother|l15|l~Guess|50?w42:g-4|w~Build another shield|g16|m
+The zero-gravity cook-off~The soup round has been abandoned. The judges are being wiped down.~Declare everyone the winner|m2|t~Eat the pudding, wherever it is|f16|g~Bottle the soup|g16|t
+The oldest radio~It has picked up a dance band, playing live, from a ballroom that closed three hundred years ago.~Dance|l15|l~Trace it|r11|t~Play something back|m2|t
+The star that went out~It has been there on every chart since there were charts. Tonight there is a gap, and people are standing in the street.~Name the gap|l15|l~Go and look|r11|t~Light another|g-4 m1 l12|m
+The seedling on the hull~It came from nowhere, it lives on nothing, and it has flowered, outside, at the speed of a comet.~Water it, somehow|f16|g~Leave the ship where it is|l15|l~Grow a whole fleet of them|g16|m
+The bored dreadnought~It has a mind of its own, and forty guns, and it has just asked for something to read.~Send novels|l15|l~Send recipes|f16|g~Send orders|w26|w
+The great swap~For one day, every ambassador has to live as a cook, and every cook as an ambassador. There has been no war since lunchtime.~Make it a week|m2|t~Keep the cooks|f16|g~Keep notes|l15|l
+The traffic jam at the moon~Nine hundred ships, one harbour, and a very small man with a flag.~Give him a bigger flag|g16|t~Build him a second harbour|c3|m~Learn his whole system|l15|l
+`],
+  test: [`
+The Black Sky~The noon sun is brown. The old farmers have begun to nail blankets over their windows, and they will not say why.~Store 850 food|food|850~Have 3 friendly powers to send grain|friends|3~g14 c2|g~The dust blew for a year, and the bread trains ran through it with their lamps lit, and got there.~The dust blew for a year. The outer farms are under it, up to the weathervanes.
+The Great Strike~It began with one whistle that did not blow. By nightfall there was not a wheel turning in the country, and it was so quiet that you could hear the clocks.~Hold 560 goods, for a fair wage|goods|560~Earn 75 lore a turn, and listen|loreInc|75~g16 m1|m~There was a table, and there was soup, and it took nine days. On the tenth, every whistle in the country blew at once.~Nobody sat down at the table. The outer towns have their own flag now.
+The War in the Air~They came over the mountains without a sound, long and silver, at the height of the moon.~Reach 170 might|might|170~Hold 560 goods, for shelters|goods|560~l16 c2|w~The searchlights found them, one after another, and one after another they turned for home. In the morning everyone was on the roofs, waving at nothing.~The outer cities burned. You could read a newspaper by it, forty miles away.
+`, `
+The Silence~One by one, the far worlds have stopped answering. The last message said only: it is very quiet, and it is coming your way.~Reach 260 might|might|260~Hold 800 goods, and make a noise|goods|800~l20 m1|w~It came, and it listened, for the first time in its life, to nine billion people humming. It stayed for three days. It has asked if it may come back.~It came, and the outer worlds are quiet now. The lamps are still lit there. Nobody is home.
+The Visitors~They have been watching since your people lit their first fire. They have one question, and they would like it answered by whoever is in charge.~Have 3 friendly powers beside you|friends|3~Earn 110 lore a turn|loreInc|110~l20 c2|l~They asked, "What was it all for?" and you showed them the song, from the ice onward. They were quiet for a long time. Then they asked if they could learn it.~They asked, and there were a hundred answers, all of them shouted. They thanked you, politely, and closed the sky.
+The Great Migration of Suns~The stars have begun to move. It is quite natural, the astronomers say. It happens every nine million years. It is happening on Thursday.~Hold 800 goods, to move house|goods|800~Store 1200 food, for the journey|food|1200~g20 c2|g~You took down the domes, folded up the cities, and went with them. It was the longest walk that anyone could remember. Almost.~The outer worlds were left behind. You can still see their lights, if you know where to look.
+`],
+};
+{
+  const { book, opt, eff } = unpack, B = 4;
+  SITES.push(
+    ...book(LATER.meet, ([n, x, ...o], a) => ({ a: a + B, m: 1, n, x, o: o.map(opt) })),
+    ...book(LATER.place, ([n, i, x, ...o], a) => ({ a: a + B, n, i, x, o: o.map(opt) })),
+    ...book(LATER.far, ([n, i, x, ...o], a) => ({ a: a + B, far: 1, n, i, x, o: o.map(opt) })),
+  );
+  EVENTS.push(
+    ...book(LATER.turn, ([n, x, ...o], a) => ({ a: a + B, k: 1, n, x, o: o.map(opt) })),
+    ...book(LATER.days, ([n, x, ...o], a) => ({ a: a + B, n, x, o: o.map(opt) })),
+    { a: 4, if: 'g', n: 'The old seed', x: 'In the wall of a barn: a clay pot, and in the pot a handful of grain, tied up in hair. The botanist has gone quiet.', o: [['Plant it', { food: 14 }, 'g'], ['Study it', { lore: 13 }, 'l'], ['Give one grain to each neighbour', { moodAll: 2 }, 't']] },
+    { a: 4, if: 't', n: 'The line on the old map', x: '{road} is a railway now. The engineers did try to straighten it. It would not go.', o: [['Leave the bend in', { lore: 13 }, 'l'], ['Run the express on it', { mv: 1 }, 't'], ['Put a hotel on the bend', { goods: 14 }, 't']] },
+    { a: 4, if: 'm', n: 'The first hammer', x: 'It hangs over the gate of the ironworks: a stone, with a groove in it. At the end of every shift each of them touches it.', o: [['Strike the first rivet with it', { goods: 14 }, 'm'], ['Give it back to the hills', { lore: 13 }, 'l'], ['Carry it before the regiment', { might: 16 }, 'w']] },
+    { a: 5, if: 'l', n: 'The missing verse', x: 'A machine has read every book there is, and says that the founding song once had one more verse. It would like permission to hum it.', o: [['Let it hum', { lore: 16 }, 'l'], ['Broadcast it to everyone', { moodAll: 2 }, 't'], ['Learn the harmony', { might: 26 }, 'w']] },
+    { a: 5, if: 'w', n: 'The oldest wall', x: 'There is a low bank of earth in the middle of The First City. The shields are strongest just there, and nobody can say why.', o: [['Build the next shield like it', { might: 26 }, 'w'], ['Let children play on it', { lore: 15 }, 'l'], ['Open it up as a garden', { food: 16 }, 'g']] },
+    { a: 5, if: 'g', n: 'The first field', x: 'There is one still, on the first world, about the size of a room. {hero} has weeded it by hand all their life.', o: [['Send every world a sack from it', { food: 16 }, 'g'], ['Weed it together', { lore: 15 }, 'l'], ['Plant another, far away', { claimFree: 3 }, 'g']] },
+  );
+  testing(LATER.test, B);
+}

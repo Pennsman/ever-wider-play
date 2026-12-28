@@ -44,7 +44,26 @@ const AGES = [
     intro: ['The edge of the chart', 'Your kingdom is one coast among many. The rest of the page is blank.'],
     pal: { grass: '#c9d08a', forest: '#8fb07a', hill: '#d9bf86', mtn: '#b39d88', marsh: '#a9bd91', water: '#1f6f8b', dry: '#ecd49a', snow: '#f8f6ee', tree: '#4c7a5a', tree2: '#6b9466', trunk: '#5b4a3a', rock: '#96816e', roof: '#c23b4a', wall: '#fff4dc', fog: '#0e3a4d', fog2: '#175068', road: '#a8654a', acc: '#ffd24a', panel: '#0b2d3d', panel2: '#154556', ink: '#f6f3e4' },
   },
+  {
+    name: 'Age of Steam', unit: 'year', R: 17, water: .36, scale: 6, cost: 14.5, near: 5, folk: 8, sites: 80,
+    stages: [['Nation', 0], ['Union', 34], ['Great Union', 58]], people: 21000000,
+    rival: n => `the Republic of ${n}`, party: ['Survey train', 'Regiment'],
+    b: { g: 'Machine farm', m: 'Ironworks', t: 'Railway station', w: 'Iron fort', l: 'University', town: 'Old quarter', seat: 'The Metropolis' },
+    intro: ['The first whistle', 'Your empire is a suburb now. Somebody has put a kettle on wheels, and nothing is far away any more.'],
+    pal: { grass: '#c0b268', forest: '#94854a', hill: '#c09a68', mtn: '#97888c', marsh: '#93996a', water: '#3a7583', dry: '#e2c48e', snow: '#f3ede6', tree: '#a5512c', tree2: '#cf8a35', trunk: '#4d3a34', rock: '#7f7078', roof: '#7a4a52', wall: '#f0d3ae', fog: '#3b2c36', fog2: '#533f49', road: '#7d6a66', acc: '#ff9f6e', panel: '#291b23', panel2: '#3f2a34', ink: '#f9eee2' },
+  },
+  {
+    name: 'Age of Stars', unit: 'voyage', R: 17, water: .56, scale: 9, cost: 24, near: 5, folk: 8, sites: 80,
+    stages: [['World', 0], ['League of Worlds', 36], ['Constellation', 60]], people: 1900000000,
+    rival: n => `the ${n} worlds`, party: ['Starship', 'Star Guard'],
+    b: { g: 'Garden dome', m: 'Star foundry', t: 'Sky harbour', w: 'Shield tower', l: 'Observatory', town: 'Home quarter', seat: 'The First City' },
+    ter: { water: 'The Deep', grass: 'Glowing meadow', forest: 'Violet forest', hill: 'Coral hills', marsh: 'Mist pools', dry: 'Golden dunes', snow: 'Starlit ice' },
+    intro: ['The dark between', 'Every road you ever walked is on one small, bright world. Around it, everything else has been waiting.'],
+    pal: { grass: '#74c9a4', forest: '#6f78c8', hill: '#d498bd', mtn: '#8f8cc4', marsh: '#6fb4b6', water: '#1b1a52', dry: '#f0c79c', snow: '#eaf0ff', tree: '#5f4fae', tree2: '#b46fd0', trunk: '#54437a', rock: '#7a76ac', roof: '#38b2c4', wall: '#f5f0ff', fog: '#100f30', fog2: '#25235c', road: '#ffe0a0', acc: '#ffe07a', panel: '#13122f', panel2: '#232152', ink: '#f3f0ff' },
+  },
 ];
+// The last age is where the story ends; the others turn into the next one.
+const LAST = AGES.length - 1, terName = (a, t) => (AGES[a].ter || {})[t] || TERR[t].name;
 
 // How long every age lasts. Its trial comes when the last turn ends: pass it and the age turns, fail it and the story is over.
 const SPAN = 12;
@@ -178,6 +197,57 @@ CARDS.push(
   ...CORPS.map(([a, f, r, n, x, q, p, l]) => ({ a, f, n, d: '', e: {}, u: 1, r, x, q, p, l })),
 );
 
+// ---- The last two ages. Always added at the end: saved games remember discoveries by their number. ----
+CARDS.push(
+  // Steam
+  { a: 4, f: 'g', n: 'The steam plough', d: 'Each Machine farm gives 3 more food', e: { gY: 3 } },
+  { a: 4, f: 'g', n: 'Tinned peaches', d: 'Settling costs 25% less', e: { claim: -25 } },
+  { a: 4, f: 'm', n: 'The assembly line', d: 'Each Ironworks gives 3 more goods', e: { mY: 3 } },
+  { a: 4, f: 'm', n: 'Steel frames', d: 'Building costs 20% less', e: { build: -20 } },
+  { a: 4, f: 't', n: 'The telegraph', d: 'Trade routes pay 6 more', e: { route: 6 } },
+  { a: 4, f: 't', n: 'The night express', d: 'Everyone moves 2 further', e: { mv: 2 } },
+  { a: 4, f: 't', n: 'Department stores', d: 'Each Railway station gives 3 more goods', e: { tY: 3 } },
+  { a: 4, f: 'w', n: 'Ironclads', d: '24 might', e: { might: 24 } },
+  { a: 4, f: 'w', n: 'Reinforced concrete', d: 'Each Iron fort gives 3 more might', e: { wY: 3 } },
+  { a: 4, f: 'l', n: 'Electric light', d: 'Each University gives 3 more lore', e: { lY: 3 } },
+  { a: 4, f: 'l', n: 'Picture postcards', d: '2 friendship with every power you have met', e: { moodAll: 2 } },
+  { a: 4, f: 'l', n: 'The hot-air balloon', d: 'Everyone sees 1 further', e: { sight: 1 } },
+  { a: 4, f: 'w', n: 'Mountain railways', d: 'Everyone fights 30% stronger on hills and mountains', e: { ground: { hill: .3, mtn: .3 } } },
+  { a: 4, f: 'g', n: 'Field telephones', d: 'Everyone fights 30% stronger on meadow and drylands', e: { ground: { grass: .3, dry: .3 } } },
+  // Stars
+  { a: 5, f: 'g', n: 'Moon wheat', d: 'Each Garden dome gives 4 more food', e: { gY: 4 } },
+  { a: 5, f: 'g', n: 'Pocket atmospheres', d: 'Settling costs 25% less', e: { claim: -25 } },
+  { a: 5, f: 'm', n: 'Kindly robots', d: 'Each Star foundry gives 4 more goods', e: { mY: 4 } },
+  { a: 5, f: 'm', n: 'Houses that build themselves', d: 'Building costs 20% less', e: { build: -20 } },
+  { a: 5, f: 't', n: 'The star roads', d: 'Trade routes pay 9 more', e: { route: 9 } },
+  { a: 5, f: 't', n: 'Folded space', d: 'Everyone moves 2 further', e: { mv: 2 } },
+  { a: 5, f: 't', n: 'Duty-free moons', d: 'Each Sky harbour gives 4 more goods', e: { tY: 4 } },
+  { a: 5, f: 'w', n: 'The shield song', d: '40 might', e: { might: 40 } },
+  { a: 5, f: 'w', n: 'Lanterns on the border', d: 'Each Shield tower gives 4 more might', e: { wY: 4 } },
+  { a: 5, f: 'l', n: 'Thinking machines', d: 'Each Observatory gives 4 more lore', e: { lY: 4 } },
+  { a: 5, f: 'l', n: 'Whale-song grammar', d: '2 friendship with everyone you have met', e: { moodAll: 2 } },
+  { a: 5, f: 'l', n: 'The long lens', d: 'Everyone sees 1 further', e: { sight: 1 } },
+  { a: 5, f: 'w', n: 'Drill without a floor', d: 'Everyone fights 40% stronger in the Deep', e: { ground: { water: .4 } } },
+  { a: 5, f: 'g', n: 'Alien woodcraft', d: 'Everyone fights 30% stronger in forest and marsh', e: { ground: { forest: .3, marsh: .3 } } },
+);
+const LATE_CORPS = [
+  [4, 't', 1, 'The Railway Rifles', 'They have never been late for a battle. They have occasionally been carried past one.', [['2 Railway stations on a road or worn path', { b: 't', by: 'path', n: 2 }]], { own: .3, mv: 2 }, { col: '#7a4a52', hat: 'cap', it: 'gun' }],
+  [4, 'g', 1, 'The Potato Battalion', 'Every one of them was a farmer last week. They have brought their own spades, and dug in before anyone asked.', [['3 Machine farms', { b: 'g', n: 3 }]], { d: .4, t: { grass: .15 } }, { col: '#8a7a4a', hat: 'straw', it: 'gun' }],
+  [4, 'm', 2, 'The Sappers', 'If they are running, it is a good idea to run with them.', [['An Ironworks of rank 2 with an Iron fort beside it', { b: 'm', by: 'w', rank: 2 }]], { fort: .6, seat: .5, hp: 1 }, { col: '#5a6a74', hat: 'cap', it: 'hammer' }],
+  [4, 't', 2, 'The Bicycle Corps', 'Silent, swift, and helpless on gravel.', [['Hold 9 meadows or drylands', { t: OPEN, n: 9 }], ['Trade with, or rule, 3 neighbours', { m: 'routes', n: 3 }]], { t: { grass: .4, dry: .4 }, mv: 2 }, { col: '#3f7a6a', hat: 'cap', it: 'gun', ride: 'cycle' }],
+  [4, 'l', 2, 'The Signal Corps', 'They know what you are about to do. You told them, just now, on what you thought was a private line.', [['2 Universities', { b: 'l', n: 2 }]], { unit: .4, band: .4, far: .4, d: .15 }, { col: '#c79a3a', hat: 'cap', it: 'staff' }],
+  [4, 'w', 3, 'The Landships', 'It is a shed, on wheels, with a temper. There are four people in it, and none of them can hear the others.', [['2 Ironworks with an Iron fort beside each', { b: 'm', by: 'w', n: 2 }]], { t: { grass: .4, dry: .4, hill: .25 }, fort: .4, hp: 2 }, { col: '#6b6a5a', hat: 'cap', it: 'gun', ride: 'tank' }],
+  [4, 'w', 3, 'The Sky Lancers', 'They fight from balloons, in scarves. There is no need for the scarves.', [['An Iron fort on a mountain or hills, near a named place', { b: 'w', t: HIGH, by: 'mark' }], ['Hold 5 named places', { mark: 1, n: 5 }]], { t: { mtn: .5, hill: .5 }, unit: .3, mv: 1, heal: 1 }, { col: '#c2504f', hat: 'scarf', it: 'spear', cape: 1, ride: 'balloon' }],
+  [5, 't', 1, 'The Comet Riders', 'You do not steer a comet. You make suggestions.', [['3 Sky harbours', { b: 't', n: 3 }]], { t: { water: .3 }, mv: 2 }, { col: '#38b2c4', hat: 'glass', it: 'spear' }],
+  [5, 'g', 1, 'The Gardeners', 'They would much rather be pruning. This is what makes them frightening.', [['Hold 7 forests or marshes', { t: ['forest', 'marsh'], n: 7 }]], { t: { forest: .4, marsh: .4 }, heal: 1 }, { col: '#4f9a6a', hat: 'glass', it: 'staff' }],
+  [5, 'm', 2, 'The Tin Hundred', 'There are a hundred and six of them. It seemed unkind to correct the sign.', [['A Star foundry of rank 3', { b: 'm', rank: 3 }]], { d: .3, fort: .35, hp: 2 }, { col: '#9aa6b8', hat: 'glass', it: 'hammer' }],
+  [5, 'l', 2, 'The Whale Singers', 'They have never fired a shot. The whales have never needed them to.', [['An Observatory with a Sky harbour beside it', { b: 'l', by: 't' }], ['Hold 9 spaces of the Deep', { t: ['water'], n: 9 }]], { t: { water: .6 }, unit: .3, heal: 1 }, { col: '#8f7ad8', hat: 'none', robe: 1, it: 'staff' }],
+  [5, 't', 2, 'The Free Captains', 'Forty ships, forty flags, one insurance policy.', [['Trade with, or rule, 4 neighbours', { m: 'routes', n: 4 }], ['2 Sky harbours in the Deep', { b: 't', t: ['water'], n: 2 }]], { coast: .4, band: .5, unit: .4, loot: 1 }, { col: '#e0862b', hat: 'tri', it: 'sword', cape: 1 }],
+  [5, 'w', 3, 'The Lantern Fleet', 'When they come over the horizon, people think that it is morning.', [['2 Sky harbours with a Shield tower beside each', { b: 't', by: 'w', n: 2 }]], { t: { water: .5 }, seat: .4, mv: 1, hp: 1 }, { col: '#ffd24a', hat: 'glass', it: 'sword', cape: 1 }],
+  [5, 'l', 3, 'The First Family', 'Nineteen of them, always nineteen, in old furs, carrying one coal in a clay pot. No one has ever got past them.', [['A Shield tower of rank 3 beside The First City', { b: 'w', by: 'seat', rank: 3 }], ['Hold 6 named places', { mark: 1, n: 6 }]], { own: .6, seat: .5, d: .3, hp: 2, heal: 1 }, { col: '#ff9a3c', hat: 'hood', it: 'spear', cape: 1 }],
+];
+CARDS.push(...LATE_CORPS.map(([a, f, r, n, x, q, p, l]) => ({ a, f, n, d: '', e: {}, u: 1, r, x, q, p, l })));
+
 // Places to find. {who} is whoever got there first; the place keeps their name in every later age.
 // Each option: [label, effects, calling]. Resource numbers are multiplied by the age's scale.
 const SITES = [
@@ -274,6 +344,8 @@ const TRIAL = [
   { n: 'The Horde', x: 'Dust in the east, for nine days now.', a: ['Reach 30 might', 'might', 30], b: ['Hold 100 goods for tribute', 'goods', 100], good: { goods: 10, claimFree: 2 }, win: 'They looked at your walls, or your gifts, for a long time. Then they went around.', lose: 'They came through the outer fields in one morning. The outer fields are not yours any more.', f: 'w' },
   { n: 'The Grey Sickness', x: 'A port to the south has closed its gates from the inside.', a: ['Earn 34 lore a turn', 'loreInc', 34], b: ['Store 380 food for quarantine', 'food', 380], good: { lore: 12, claimFree: 2 }, win: 'The gates closed, the bread came over the walls in baskets, and the bells stayed quiet.', lose: 'For a year the bells did not stop. Some villages have only a name left.', f: 'l' },
   { n: 'The Great War', x: 'Every embassy in the city has its lamps lit tonight.', a: ['Reach 105 might', 'might', 105], b: ['Have 3 friendly powers', 'friends', 3], good: { goods: 14, moodAll: 1 }, win: 'It ended at a table, and the table was yours.', lose: 'It ended. The new borders were drawn by other people.', f: 'w' },
+  { n: 'The Iron War', x: 'All the railway timetables in the world have been cleared for August.', a: ['Reach 170 might', 'might', 170], b: ['Have 3 friendly powers', 'friends', 3], good: { goods: 16, claimFree: 2 }, win: 'On the first night both sides sang the same song, from two different ditches. In the morning nobody could be made to go on.', lose: 'It was to be over by winter. The outer towns are names on a wall now, in very small letters.', f: 'w' },
+  { n: 'The Fading', x: 'The oldest star in the sky has gone the colour of an ember. It is the one that everybody orbits.', a: ['Earn 110 lore a turn, and learn how to mend it', 'loreInc', 110], b: ['Hold 800 goods, and build another', 'goods', 800], good: { lore: 20, moodAll: 1 }, win: 'Somebody remembered how it is done. You take a coal, and you cup your hands around it, and you blow, very gently. It caught.', lose: 'It went out in the evening, like any fire. The outer worlds were dark by morning.', f: 'l' },
 ];
 
 // Objectives: what is counted, its name, how many, how many more than you began the age with, and what meeting it brings. None is needed. In the last age they name the ending.
@@ -281,25 +353,27 @@ const GOALS = [
   [['know', 'Explore 170 spaces', 170, 0, { perm: { sight: 1 } }], ['hold', 'Hold 20 spaces', 20, 0, { perm: { gY: 1 } }], ['cards', 'Make 3 discoveries', 3, 0, { perm: { lY: 1 } }], ['dealt', 'Settle matters with 2 neighbours', 2, 0, { perm: { route: 1 } }], ['whole', 'Hold a whole region of 7 spaces', 1, 0, { perm: { mY: 1 } }]],
   [['know', 'Explore 260 spaces', 260, 0, { perm: { claim: -10 } }], ['hold', 'Hold 32 spaces', 32, 0, { perm: { gY: 1 } }], ['cards', 'Make 5 discoveries', 5, 0, { perm: { lY: 1 } }], ['routes', 'Trade with, or rule, 2 neighbours', 2, 0, { perm: { route: 2 } }], ['might', 'Reach 35 might', 35, 0, { perm: { might: 4 } }]],
   [['know', 'Explore 330 spaces', 330, 0, { perm: { mv: 1 } }], ['hold', 'Hold 42 spaces', 42, 0, { perm: { mY: 1 } }], ['cards', 'Make 5 discoveries', 5, 0, { perm: { lY: 1 } }], ['sworn', 'Bring a kingdom under your crown', 1, 0, { perm: { might: 8 } }], ['marks', 'Hold {n} named places', 5, 2, { perm: { tY: 1 } }]],
-  [['sworn', 'Dominion: bring 2 empires under your flag', 2, 0, { might: 15 }], ['tradeInc', 'Commerce: earn 160 goods a turn from trade', 160, 0, { goods: 25 }], ['cards', 'Enlightenment: make 6 discoveries', 6, 0, { food: 25 }], ['allies', 'Concord: 3 powers as full allies with a trade route', 3, 0, { moodAll: 2 }], ['hold', 'Commonwealth: hold 60 spaces', 60, 0, { goods: 25 }]],
+  [['know', 'Explore 380 spaces', 380, 0, { perm: { sight: 1 } }], ['hold', 'Hold 52 spaces', 52, 0, { perm: { gY: 2 } }], ['cards', 'Make 6 discoveries', 6, 0, { perm: { lY: 2 } }], ['tradeInc', 'Earn 160 goods a turn from trade', 160, 0, { perm: { route: 4 } }], ['sworn', 'Bring an empire under your flag', 1, 0, { perm: { might: 14 } }]],
+  [['know', 'Explore 420 spaces', 420, 0, { perm: { mv: 1 } }], ['hold', 'Hold 58 spaces', 58, 0, { perm: { mY: 3 } }], ['cards', 'Make 6 discoveries', 6, 0, { perm: { lY: 3 } }], ['whole', 'Hold 4 whole regions of 7 spaces', 4, 0, { perm: { build: -10 } }], ['marks', 'Hold {n} named places', 6, 2, { perm: { tY: 3 } }]],
+  [['sworn', 'Dominion: bring 2 powers under your flag', 2, 0, { might: 40 }], ['tradeInc', 'Commerce: earn 420 goods a turn from trade', 420, 0, { goods: 25 }], ['cards', 'Enlightenment: make 6 discoveries', 6, 0, { food: 25 }], ['allies', 'Concord: 3 powers as full allies with a trade route', 3, 0, { moodAll: 2 }], ['hold', 'Commonwealth: hold 66 spaces', 66, 0, { goods: 25 }]],
 ];
 const DEST = {
-  sworn: ['Dominion', 'No border on the chart is drawn without your ink.'],
-  tradeInc: ['Commerce', 'There is no harbour where your coin is counted twice.'],
-  cards: ['Enlightenment', 'The lamps in the academy have not gone out in forty years.'],
+  sworn: ['Dominion', 'No world on the chart turns without your leave.'],
+  tradeInc: ['Commerce', 'There is no harbour among the stars where your coin is counted twice.'],
+  cards: ['Enlightenment', 'The lamps in the observatory have not gone out in a thousand years.'],
   allies: ['Concord', 'Four flags fly beside yours, and none of them is lower.'],
-  hold: ['Commonwealth', 'From the first fire to the last lighthouse, it is one country.'],
+  hold: ['Commonwealth', 'From the first fire to the farthest star, it is one country.'],
   time: ['The long evening', 'Others will write the next chapter. They will need your maps to do it.'],
   fall: ['The fire goes out', 'Somebody else will find the hearthstones, a long time from now, and wonder who sat here.'],
 };
 
 // People you can meet on the road. str: share of their people's strength, loot: goods for robbing them.
 const UNITS = {
-  settle: { n: ['family on the move', 'settlers', 'settlers', 'colonists'], str: .35, loot: 6, x: 'Everything they own is on their backs. They are looking for somewhere to stop.' },
-  trade: { n: ['traders', 'caravan', 'merchants', 'merchant ships'], str: .45, loot: 10, x: 'Bound for your home with goods to sell. Every arrival pays you.' },
-  scout: { n: ['wanderer', 'riders', 'envoys', 'explorers'], str: .3, loot: 3, x: 'Seeing what there is to see. They will pick up any find they reach before you.' },
-  war: { n: ['fighters', 'warband', 'host', 'war fleet'], str: .7, loot: 7, x: 'On their way to someone else’s land. Not yours, today.' },
-  guard: { n: ['watch', 'guards', 'garrison', 'garrison'], str: .4, loot: 3, x: 'Sent out to stand on their own land for as long as your fighters are near it.' },
+  settle: { n: ['family on the move', 'settlers', 'settlers', 'colonists', 'homesteaders', 'pilgrim ship'], str: .35, loot: 6, x: 'Everything they own is on their backs. They are looking for somewhere to stop.' },
+  trade: { n: ['traders', 'caravan', 'merchants', 'merchant ships', 'goods train', 'star traders'], str: .45, loot: 10, x: 'Bound for your home with goods to sell. Every arrival pays you.' },
+  scout: { n: ['wanderer', 'riders', 'envoys', 'explorers', 'surveyors', 'starfarers'], str: .3, loot: 3, x: 'Seeing what there is to see. They will pick up any find they reach before you.' },
+  war: { n: ['fighters', 'warband', 'host', 'war fleet', 'regiment', 'star fleet'], str: .7, loot: 7, x: 'On their way to someone else’s land. Not yours, today.' },
+  guard: { n: ['watch', 'guards', 'garrison', 'garrison', 'garrison', 'star guard'], str: .4, loot: 3, x: 'Sent out to stand on their own land for as long as your fighters are near it.' },
 };
 
 // Remains of someone lost beyond the frontier in an earlier age
@@ -311,7 +385,7 @@ const NOTES = [
 ];
 const lostSite = L => ({
   n: '{who}', name: `${L.name}'s Last Camp`, i: 'stones',
-  x: `A ring of stones, ${2 + L.steps % 5} cold hearths, and ${['a strip of bark', 'a clay tablet', 'a folded letter', 'a logbook'][L.a0]} wrapped against the rain. ${L.name} left home in the ${AGES[L.a0].name} and was never seen again. “${NOTES[L.id % NOTES.length]}”`,
+  x: `A ring of stones, ${2 + L.steps % 5} cold hearths, and ${['a strip of bark', 'a clay tablet', 'a folded letter', 'a logbook', 'a roll of film', 'a small recorder, still running,'][L.a0]} wrapped against the ${L.a0 > 4 ? 'dust' : 'rain'}. ${L.name} left home in the ${AGES[L.a0].name} and was never seen again. “${NOTES[L.id % NOTES.length]}”`,
   o: [['Read every word aloud', { lore: 9 }, 'l'], ['Follow the last page', { reveal: 7 }, 't'], ['Finish what they started', { claimFree: 3 }, 'g']],
 });
 const backOpts = L => [['Give them a fire of their own', { party: L.kind, lore: 3 }, 't'], ['Ask what is out there', { area: 4, lore: 6 }, 'l'], ['Plant the seeds they carried', { food: 8, claimFree: 2 }, 'g']];

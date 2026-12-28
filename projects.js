@@ -75,6 +75,21 @@ const PROJECTS = [
   { a: 0, f: 'l', art: 'shrine', n: 'The shrine', x: 'The first of everything is left here. Something in the night is very grateful for the turnips.', pay: ['goods', 10, 3], y: [0, 0, 0, 0], e: { 'g>2': 1 } },
   { a: 1, f: 'w', art: 'stable', n: 'The stables', x: 'A hundred horses, all of them named after somebody’s uncle.', pay: ['goods', 24, 3], y: [0, 0, 0, 3], e: { wmv: 1 } },
   { a: 2, f: 'w', art: 'stable', n: 'The royal stables', x: 'The horses eat better than the grooms, and have been told so.', pay: ['goods', 46, 3], y: [0, 0, 0, 5], e: { wmv: 1, war: -15 } },
+  // The last two ages
+  { a: 4, f: 't', art: 'spire', n: 'The central station', x: 'Forty platforms and one clock. Half of the marriages in the country began underneath the clock.', pay: ['goods', 195, 4], y: [0, 6, 0, 0], e: { route: 12, mv: 1 } },
+  { a: 4, f: 'm', art: 'mine', n: 'The great dynamo', x: 'It lights nine cities. It is the only thing in the building that is not frightened of the foreman.', pay: ['goods', 200, 4], y: [0, 6, 0, 0], e: { mY: 7, build: -20 } },
+  { a: 4, f: 'g', art: 'glass', n: 'The glasshouse', x: 'Bananas, in the snow. People come in to look at the bananas, and stay for the warm.', pay: ['goods', 175, 4], y: [5, 0, 0, 0], e: { gY: 4, 'g>2': 4 } },
+  { a: 4, f: 'l', art: 'dome', n: 'The natural history museum', x: 'Gerald stands in the hall. He is ninety feet long, and children write him letters.', pay: ['goods', 190, 4], y: [0, 0, 6, 0], e: { learn: -25, lY: 5 }, now: { card: 1 } },
+  { a: 4, f: 'w', art: 'wall', n: 'The iron line', x: 'Forty miles of steel doors, and somebody whose whole job is the oil can.', pay: ['goods', 165, 4], y: [0, 0, 0, 8], e: { wall: .6, 'w>3': 7 }, safe: 1 },
+  { a: 4, f: 'w', art: 'hall', n: 'The proving ground', x: 'Things are blown up here, on purpose, by people with clipboards.', pay: ['goods', 175, 3], y: [0, 0, 0, 5], e: { rally: 1, wstr: 32, war: -40, drill: 1 } },
+  { a: 4, f: 'l', art: 'light', n: 'The radio tower', x: 'On the first night it played one song, and nine million people were quiet at the same time.', pay: ['goods', 185, 4], y: [0, 0, 4, 0], e: { kind: 1, sight: 1, lY: 3 }, now: { moodAll: 1 } },
+  { a: 5, f: 't', art: 'spire', n: 'The sky ladder', x: 'It goes up from the harbour, and it does not come down. The view from the ninth day is said to be very good.', pay: ['goods', 330, 4], y: [0, 7, 0, 0], e: { mv: 2, '@water>1': 5 } },
+  { a: 5, f: 'm', art: 'mine', n: 'The star forge', x: 'You put in a small dead star, and take out a spoon. They are extremely good spoons.', pay: ['goods', 345, 4], y: [0, 8, 0, 0], e: { mY: 10, build: -20 } },
+  { a: 5, f: 'g', art: 'glass', n: 'The ark garden', x: 'Two of everything, and nineteen of the bees, because the bees insisted.', pay: ['goods', 300, 4], y: [6, 0, 0, 0], e: { gY: 6, 'g>2': 6 } },
+  { a: 5, f: 'l', art: 'dome', n: 'The mind of the world', x: 'It was asked for the meaning of life. It asked for a moment, a window, and a cat.', pay: ['goods', 340, 4], y: [0, 0, 8, 0], e: { learn: -30, lY: 7 }, now: { card: 1 } },
+  { a: 5, f: 'w', art: 'wall', n: 'The aurora shield', x: 'Green light, from horizon to horizon. Children fall asleep under it, and rockets give up.', pay: ['goods', 290, 4], y: [0, 0, 0, 10], e: { wall: .7, 'w>3': 11 }, safe: 1 },
+  { a: 5, f: 'w', art: 'hall', n: 'The star dock', x: 'The ships here are grown and not built. They like to be read to.', pay: ['goods', 300, 3], y: [0, 0, 0, 6], e: { rally: 1, wstr: 55, war: -40, drill: 1 } },
+  { a: 5, f: 'l', art: 'shrine', n: 'The first fire', x: 'They found it under The First City: a ring of nineteen stones, and ash. Somebody lit it again. Nobody has let it go out.', pay: ['goods', 330, 5], y: [7, 7, 7, 7], e: { kind: 1, learn: -15 } },
 ];
 // A region's own work is kept on its middle space, as proj { i, paid, of }. One finished in the last age is kept on the
 // space its region folded into, as relic { i }. When the next age ends, a relic is only a memory.

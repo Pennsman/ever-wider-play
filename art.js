@@ -1,4 +1,5 @@
 // Ever Wider: everything painted on canvas. World units: one hex has radius S.
+const era = a => Math.min(a, 3); // the last two ages borrow what they do not draw for themselves; the rest is in late.js
 const S = 40, TAU = Math.PI * 2;
 const PX = (q, r) => [S * HX(q, r), S * HY(q, r)];
 const pxk = k => PX(...UK(k));
@@ -26,25 +27,7 @@ const SHD = 'rgba(40,30,88,.2)'; // the shadow of an upright thing: cool, and th
 let LIVE = null;
 
 // ---- Small things ----
-function tree(c, x, y, s, P, kind, v, a, bare) {
-  if (LOOK === 'dio' && c.drawImage) return plantTree(c, x, y, s, P, kind, v, a, bare);
-  ell(c, SHD, x + s * .35, y + s * .06, s * .5, s * .16);
-  if (kind === 'pine') { c.fillStyle = P.trunk; c.fillRect(x - s * .06, y - s * .2, s * .12, s * .2); const col = shade(P.tree, v * .14); for (let i = 0; i < 3; i++) { const w = s * (.42 - i * .1), t = y - s * (.15 + i * .3); poly(c, col, x - w, t, x, t - s * .52, x + w, t); poly(c, 'rgba(0,0,0,.16)', x, t - s * .52, x + w, t, x + w * .1, t); } }
-  else if (kind === 'cypress') { c.fillStyle = P.trunk; c.fillRect(x - s * .05, y - s * .2, s * .1, s * .2); ell(c, shade(P.tree, v * .12), x, y - s * .68, s * .2, s * .56); ell(c, 'rgba(255,255,255,.13)', x - s * .06, y - s * .75, s * .08, s * .4); }
-  else { c.fillStyle = P.trunk; c.fillRect(x - s * .07, y - s * .35, s * .14, s * .35); const col = shade(P.tree2, v * .16 - .04); ell(c, col, x - s * .2, y - s * .5, s * .28); ell(c, col, x + s * .2, y - s * .5, s * .27); ell(c, shade(P.tree2, v * .16 + .05), x, y - s * .72, s * .33); ell(c, 'rgba(255,255,220,.2)', x - s * .1, y - s * .82, s * .15); }
-}
-function peak(c, x, y, w, h, P, snow, a) {
-  if (LOOK === 'dio' && c.drawImage) return crag(c, x, y, w, h, P, snow, a);
-  ell(c, SHD, x + w * .2, y, w * .75, w * .13);
-  poly(c, shade(P.rock, .14), x - w * .6, y, x - w * .3, y - h * .5, x, y - h, x + w * .1, y - h * .4, x + w * .02, y);
-  poly(c, shade(P.rock, -.26), x + w * .02, y, x + w * .1, y - h * .4, x, y - h, x + w * .34, y - h * .42, x + w * .62, y);
-  if (snow) { poly(c, '#fbfdfb', x - w * .17, y - h * .72, x, y - h, x + w * .16, y - h * .74, x + w * .07, y - h * .66, x, y - h * .74, x - w * .08, y - h * .64); }
-}
-function mound(c, x, y, w, h, col, green) {
-  if (LOOK === 'dio' && c.drawImage) return hillock(c, x, y, w, h, col, 0, green);
-  c.fillStyle = col; c.beginPath(); c.moveTo(x - w, y); c.bezierCurveTo(x - w * .6, y - h * 1.3, x + w * .5, y - h * 1.35, x + w, y); c.closePath(); c.fill();
-  c.fillStyle = 'rgba(0,0,0,.13)'; c.beginPath(); c.moveTo(x + w * .05, y - h * .98); c.bezierCurveTo(x + w * .55, y - h * .95, x + w * .8, y - h * .5, x + w, y); c.lineTo(x + w * .2, y); c.bezierCurveTo(x + w * .45, y - h * .4, x + w * .3, y - h * .8, x + w * .05, y - h * .98); c.fill();
-}
+const tree = (...a) => plantTree(...a), peak = (...a) => crag(...a), mound = (c, x, y, w, h, col, green) => hillock(c, x, y, w, h, col, 0, green);
 function house(c, x, y, w, h, roof, wall) { cot(c, x, y, w, h, roof, wall); } // see folk.js
 function hut(c, x, y, s, P, kind) { // kind: 1 round and thatched, 2 a hide tent; or whichever the place suggests
   if (LIVE) { LIVE.solid(x, y, s * .85, s * .75); LIVE.door(x, y); }
@@ -94,8 +77,8 @@ function landmark2(c, x, y, e, P) { const on = LIVE; LIVE = null; c.save(); c.tr
 // The unknown has no edge either: one tile of it, repeated forever.
 const FOG = {}, FT = 1440;
 function fogTile(a) {
-  const id = LOOK + a; if (FOG[id]) return FOG[id]; const cv = document.createElement('canvas'); cv.width = cv.height = FT; const c = cv.getContext('2d'), P = palOf(a), r = seeded('fog' + id); c.fillStyle = P.fog; c.fillRect(0, 0, FT, FT);
-  LK().fog(c, a, P, r, f => { for (const u of [-FT, 0, FT]) for (const v of [-FT, 0, FT]) { c.save(); c.translate(u, v); f(); c.restore(); } });
+  const id = a; if (FOG[id]) return FOG[id]; const cv = document.createElement('canvas'); cv.width = cv.height = FT; const c = cv.getContext('2d'), P = palOf(a), r = seeded('fog' + id); c.fillStyle = P.fog; c.fillRect(0, 0, FT, FT);
+  unknown(c, a, P, r, f => { for (const u of [-FT, 0, FT]) for (const v of [-FT, 0, FT]) { c.save(); c.translate(u, v); f(); c.restore(); } });
   return FOG[id] = cv;
 }
 function drawFog(c, a, x = 0, y = 0, r = 6000) { c.fillStyle = c.createPattern(fogTile(a), 'repeat'); c.fillRect(x - r, y - r, r * 2, r * 2); }
@@ -110,7 +93,7 @@ function looksLike(M, keys) {
 function bake(M, ss, bg = true, last, alive, over) {
   const near = Math.min(M.R, 9) + .5; let X = Math.sqrt(3) * near, Y = 1.5 * near; // only as big as what has been seen: a smaller picture is a sharper one
   for (const k in M.cells) if (M.cells[k].seen) { const e = M.cells[k]; X = Math.max(X, Math.abs(HX(e.q, e.r)) + 1.8); Y = Math.max(Y, Math.abs(HY(e.q, e.r)) + 1.8); }
-  X = Math.ceil(X / 6) * 6; Y = Math.ceil(Y / 6) * 6; const W = Math.ceil(S * X * 2 + 260), H = Math.ceil(S * Y * 2 + 280); ss = Math.min(ss, Math.sqrt((innerWidth < 700 ? 12e6 : 16e6) / W / H)); const keys = Object.keys(M.cells), sig = looksLike(M, keys), kin = [LOOK, M.age, M.stage, M.res && isWinter(M), ss, alive].join(), all = [kin, W, H].join();
+  X = Math.ceil(X / 6) * 6; Y = Math.ceil(Y / 6) * 6; const W = Math.ceil(S * X * 2 + 260), H = Math.ceil(S * Y * 2 + 280); ss = Math.min(ss, Math.sqrt((innerWidth < 700 ? 12e6 : 16e6) / W / H)); const keys = Object.keys(M.cells), sig = looksLike(M, keys), kin = [M.age, M.stage, M.res && isWinter(M), ss, alive].join(), all = [kin, W, H].join();
   let cv, c, part = null, deep = null;
   if (last && last.all === all) { part = keys.filter(k => sig[k] !== last.sig[k]); if (!part.length) return Object.assign(last, { sig }); cv = last.cv; deep = DEPTH.carry(last.deep, part); } else if (last && last.kin === kin && W >= last.W && H >= last.H && (W - last.W) * ss % 2 === 0 && (H - last.H) * ss % 2 === 0) { // the known world grew: same picture, bigger sheet
     part = keys.filter(k => sig[k] !== last.sig[k]); cv = document.createElement('canvas'); cv.width = W * ss; cv.height = H * ss; cv.getContext('2d').drawImage(last.cv, (W - last.W) * ss / 2, (H - last.H) * ss / 2); if (!part.length) part = [keys[0]]; } else { cv = document.createElement('canvas'); cv.width = W * ss; cv.height = H * ss; }
@@ -118,7 +101,7 @@ function bake(M, ss, bg = true, last, alive, over) {
   if (part) { const r = S * 3.4, f = v => Math.floor(v * ss); c.beginPath(); for (const k of part) { const [x, y] = pxk(k), a = f(x - r + W / 2), b = f(y - r + H / 2); c.rect(a, b, f(x + r + W / 2) - a, f(y + r + H / 2) - b); } c.clip(); c.clearRect(0, 0, cv.width, cv.height); const px = part.map(pxk); VIEW = [Math.min(...px.map(p => p[0])) - r - 2, Math.min(...px.map(p => p[1])) - r - 2, Math.max(...px.map(p => p[0])) + r + 2, Math.max(...px.map(p => p[1])) + r + 2]; }
   c.scale(ss, ss); c.translate(W / 2, H / 2); const near1 = k => { if (!VIEW) return true; const [x, y] = pxk(k); return x > VIEW[0] - S * 3 && x < VIEW[2] + S * 3 && y > VIEW[1] - S * 3 && y < VIEW[3] + S * 3; }; LIVE = alive ? liveLayer(W, H) : null; paint(c, M, keys, part ? { near: near1 } : {}); const live = LIVE; LIVE = null;
   if (bg && M.lost) { const near = nearLand(M); for (const k of keys) if (M.cells[k].seen && isFar(M, k, near)) { const [x, y] = pxk(k); hexPath(c, x, y, S + .6); c.fillStyle = 'rgba(48,34,104,.26)'; c.fill(); } }
-  if (bg) { const seen = k => M.cells[k] && M.cells[k].seen; LK().veil(c, M.age, palOf(M.age), [...new Set(keys.filter(seen).flatMap(nbs).filter(k => !seen(k)))], seen); }
+  if (bg) { const seen = k => M.cells[k] && M.cells[k].seen; const rim = [...new Set(keys.filter(seen).flatMap(nbs).filter(k => !seen(k)))]; fray(c, rim, seen); banks(c, M.age, rim, seen); }
   if (over) over(c, near1); VIEW = null; c.restore(); return { cv, W, H, ss, sig, kin, all, live, deep };
 }
 // A small picture of a few cells, fitted into a canvas element
