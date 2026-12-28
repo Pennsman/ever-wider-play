@@ -139,6 +139,11 @@ function warTarget(G, r, foe) { const S = UK(r.seat), o = landOf(G, foe).filter(
 // What a harder world has them do besides: build, stand guard, and come back for their own
 const fortBy = (G, r, k) => Math.max(0, ...[k, ...nbs(k)].map(n => at(G, n)).filter(x => x && x.own === r.id && x.b === 'w').map(x => x.tier));
 const guardBy = (G, r, k) => G.units.find(u => u.own === r.id && u.kind === 'guard' && kd(K(u.q, u.r), k) <= 1);
+// You won space k. Guards standing on it are gone. Guards who only helped from next door are worn down, and hold where they stand
+function guardLost(G, g, k) {
+  const here = K(g.q, g.r), n = Cap(uName(G, g)); if (here === k) { drop(G, g); say(G, `${n} were beaten and scattered`, 'w'); log(G, `${n} fell with the land they stood on.`); return; }
+  g.str *= .6; g.to = here; say(G, `${n} came to help and were bloodied. They still hold the next space`, 'w'); log(G, `${n} lost people helping next door, and still stand.`);
+}
 function standOf(G, r, k) { // their strength on a space of theirs, and where it comes from
   const c = at(G, k), base = r.str * (c.rseat ? (G.age ? 1.55 : 1) : .85), g = guardBy(G, r, k), fort = base * difOf(G).fort * fortBy(G, r, k); return { D: base + fort + (g ? g.str : 0), base, fort, g };
 }
@@ -168,7 +173,7 @@ function folkTurn(G) {
     if (size >= FULL[a] * Z.size) r.grow = 0;
     if (r.grow >= 1) { r.grow--; const to = my().length < cap && rnd(G) < .55 && homestead(G, r); if (to) send(G, r, 'settle', to); else expand(G, r); }
     if (Z.work && G.turn > 2 && rnd(G) < Z.work) workBy(G, r);
-    if (Z.watch) { const g = my().find(u => u.kind === 'guard'), k = r.met && (r.mood < 0 || r.stung > G.turn - 6) && nearFoe(G, r); if (g) { if (k) { g.to = k; g.t = 0; } else if (g.t > 3) drop(G, g); } else if (k && rnd(G) < Z.watch) { const u = send(G, r, 'guard', k); if (u && at(G, K(u.q, u.r)).seen) say(G, `The ${r.name} have sent out ${UNITS.guard.n[a]}`, 'w'); } }
+    if (Z.watch) { const g = my().find(u => u.kind === 'guard'), k = r.met && (r.mood < 0 || r.stung > G.turn - 6) && nearFoe(G, r); if (g) { if (k) { g.to = k; g.t = 0; } else if (g.t > 3) { if (at(G, K(g.q, g.r)).seen) say(G, `${Cap(uName(G, g))} have gone home`, 'w'); drop(G, g); } } else if (k && rnd(G) < Z.watch) { const u = send(G, r, 'guard', k); if (u && at(G, K(u.q, u.r)).seen) say(G, `The ${r.name} have sent out ${UNITS.guard.n[a]}`, 'w'); } }
     // Quarrels between neighbours flare up and burn out
     if (r.feud && (G.turn > r.feud.t + 10 || !rival(G, r.feud.id).alive)) delete r.feud;
     if (!r.feud && a && G.turn > 4 && rnd(G) < (.03 + .012 * a + (r.fam === 'w' ? .03 : 0)) * Z.feud) {

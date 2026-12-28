@@ -483,7 +483,7 @@ function attack(G, p, k) {
   if (was >= 0) G.rivals.forEach(o => { if (o !== r && o.met && o.alive) mood(o, -1); });
   if (!win) { hurt(G, p, 2); r.str *= .92; tally(G, 'w', 1); say(G, `${Cap(rivalName(G, r))} threw ${p.name} back`, 'w'); return false; }
   scar(G); if (rnd(G) > P + .15) hurt(G, p, 1);
-  { const g = guardBy(G, r, k), Z = difOf(G); if (g) G.units = G.units.filter(u => u !== g); r.stung = G.turn; if (G.age && !c.rseat && Z.back && rnd(G) < Z.back) r.want = { k, t: G.turn + 2 }; }
+  { const g = guardBy(G, r, k), Z = difOf(G); if (g) guardLost(G, g, k); r.stung = G.turn; if (G.age && !c.rseat && Z.back && rnd(G) < Z.back) r.want = { k, t: G.turn + 2 }; }
   if (!G.age) {
     r.raided++; const f = Math.round(7 + rnd(G) * 4), g = Math.round(8 + rnd(G) * 5); G.res.food += f; G.res.goods += g; r.str *= .8; tally(G, 'w', 3);
     say(G, `Raid: ${f} food, ${g} goods`, 'w'); log(G, `${p.name} raided ${rivalName(G, r)} and came back heavy.`);
