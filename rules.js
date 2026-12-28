@@ -95,55 +95,18 @@ function makeWorld(G, core, oldRivals = []) {
     if (!G.age) { seat.t = 'grass'; valley(G, cells); }
     seat.own = 'p'; seat.b = 'seat'; seat.tier = 1; seat.seen = 1;
 
-    // Which land can be walked to from the hearth?
-    const walk = { '0,0': 1 }, st = ['0,0'];
-    while (st.length) for (const k of nbs(st.pop())) if (cells[k] && !walk[k] && (cells[k].t !== 'water' || G.age)) { walk[k] = 1; st.push(k); }
-    if (!G.age && Object.keys(walk).length < 110) continue;
+    const walk = walkable(G); if (!G.age && Object.keys(walk).length < 300) continue;
 
-    // Neighbours. Survivors of the last age keep their name, their direction and their memory.
-    const rivals = [], far = [5, 6, 7, 7][G.age];
-    const slots = [];
-    oldRivals.forEach(o => { const [q, r] = UK(o.seat); slots.push([Math.atan2(HY(q, r), HX(q, r)), o]); });
-    const folk = A.folk + oldRivals.filter(o => o.target).length;
-    for (let g = 0; slots.length < folk && g < 200; g++) {
-      const a = (rnd(G) * 2 - 1) * Math.PI;
-      if (slots.every(s => Math.abs(Math.atan2(Math.sin(a - s[0]), Math.cos(a - s[0]))) > (g < 120 ? .9 : .5))) slots.push([a, null]);
-    }
-    for (const [a, o] of slots.slice(0, folk)) {
-      let best, bv = 1e9;
-      for (const c of Object.values(cells)) {
-        const k = K(c.q, c.r), d = dist(c.q, c.r);
-        if (d < far || d > R - 1 || c.t === 'water' || c.t === 'mtn' || c.own || c.seen || !walk[k]) continue;
-        if (rivals.some(v => kd(v.seat, k) < 5)) continue;
-        const da = Math.abs(Math.atan2(Math.sin(Math.atan2(HY(c.q, c.r), HX(c.q, c.r)) - a), Math.cos(Math.atan2(HY(c.q, c.r), HX(c.q, c.r)) - a)));
-        const v = o && o.target ? kd(o.target, k) : da * 4 + Math.abs(d - far - 1) * .4;
-        if (v < bv) { bv = v; best = c; }
-      }
-      if (!best) { if (o && o.L) o.L.st = 'camp'; continue; }
-      const rel = o && o.size || 1, r = {
-        id: G.uid++, name: o ? o.name : G.names.pop() || 'Aru', col: o ? o.col : FCOL[(rivals.length * 3 + G.age * 2 + 1) % FCOL.length], seat: K(best.q, best.r),
-        mood: o ? Math.max(-5, Math.min(3, Math.round(o.mood * .6))) : 0, str: [5, 13, 30, 66][G.age] * (.8 + rnd(G) * .45) * Math.max(.85, Math.min(1.3, .8 + .2 * rel)) * difOf(G).str, start: Math.round([1, 3, 6, 8][G.age] * Math.max(.6, Math.min(1.7, rel))), met: 0, route: null, alive: 1, raided: 0,
-        fam: pick(G, CK), mem: o ? o.mem : null,
-      };
-      if (!o) while (rivals.some(v => v.col === r.col)) r.col = FCOL[(FCOL.indexOf(r.col) + 1) % FCOL.length];
-      best.own = r.id; best.b = 'town'; best.tier = Math.min(2, 1 + (G.age > 1)); best.rseat = 1;
-      rivals.push(r);
-    }
-    if (rivals.length < 3 && tries < 12) continue;
-    G.rivals = rivals;
-    for (let i = 0; i < 14; i++) rivals.forEach(r => { if (i < r.start) expand(G, r); });
+    // Neighbours. Survivors of the last age keep their name, their direction and their memory, and the nearest stay nearest.
+    const rings = [[], []], more = oldRivals.filter(o => o.target).length;
+    oldRivals.slice().sort((a, b) => kd(a.seat, '0,0') - kd(b.seat, '0,0')).forEach(o => { const [q, r] = UK(o.seat); rings[rings[0].length < A.near ? 0 : 1].push([Math.atan2(HY(q, r), HX(q, r)), o]); });
+    ringOut(G, rings[0], A.near); ringOut(G, rings[1], A.folk + more - A.near);
+    G.rivals = []; seatFolk(G, rings[0].slice(0, A.near), HOME[G.age], walk); seatFolk(G, rings[1].slice(0, A.folk + more - A.near), HOME[G.age] + 5, walk);
+    if (G.rivals.length < A.folk - 1 && tries < 12) continue;
 
     // Things to find
-    const T = shuffle(G, SITES.filter(x => x.a === G.age && !x.far && !x.m)).slice(0, 9), M = shuffle(G, SITES.filter(x => x.a === G.age && x.m)), spots = [];
-    const free = shuffle(G, Object.values(cells).filter(c => !c.own && !c.seen && walk[K(c.q, c.r)] && c.t !== 'water' && dist(c.q, c.r) > (G.age ? 3 : 1) && dist(c.q, c.r) < R));
-    let left = A.sites;
-    for (const c of free) {
-      if (!left) break;
-      const k = K(c.q, c.r); if (spots.some(s => kd(s, k) < 2)) continue;
-      if (T.length && (T[T.length - 1].i !== 'den' || dist(c.q, c.r) > 4)) c.site = { s: SITES.indexOf(T.pop()) };
-      else c.site = { s: SITES.indexOf(M.pop()) };
-      spots.push(k); left--;
-    }
+    const M = shuffle(G, SITES.filter(x => x.a === G.age && x.m));
+    placeFinds(G, walk, shuffle(G, SITES.filter(x => x.a === G.age && !x.far && !x.m)).slice(0, 16), M, A.sites, G.age ? 3 : 1);
     G.told = SITES.map((x, i) => i).filter(i => SITES[i].a === G.age && SITES[i].m && !M.includes(SITES[i])); // stories already on this map
     break;
   }
@@ -152,6 +115,71 @@ function makeWorld(G, core, oldRivals = []) {
     reveal(G, 0, 0, 2);
     [0, 1].forEach(() => addParty(G, 'way'));
   }
+}
+
+// Which land can be walked to from home?
+function walkable(G) {
+  const C = G.cells, walk = { '0,0': 1 }, st = ['0,0'];
+  while (st.length) for (const k of nbs(st.pop())) if (C[k] && !walk[k] && (C[k].t !== 'water' || G.age)) { walk[k] = 1; st.push(k); }
+  return walk;
+}
+const HOME = [5, 6, 7, 7]; // the closest a neighbour starts
+function ringOut(G, slots, n) { // directions for neighbours nobody has met yet, well apart from the others in their ring
+  for (let g = 0; slots.length < n && g < 200; g++) {
+    const a = (rnd(G) * 2 - 1) * Math.PI;
+    if (slots.every(s => Math.abs(Math.atan2(Math.sin(a - s[0]), Math.cos(a - s[0]))) > (g < 120 ? .9 : .5))) slots.push([a, null]);
+  }
+}
+function seatFolk(G, slots, far, walk) { // slots: [direction, who they were in the last age]
+  const cells = G.cells, rivals = G.rivals, fresh = [];
+  for (const [a, o] of slots) {
+    let best, bv = 1e9;
+    for (const c of Object.values(cells)) {
+      const k = K(c.q, c.r), d = dist(c.q, c.r);
+      if (d < far || d > G.R - 1 || c.t === 'water' || c.t === 'mtn' || c.own || c.seen || !walk[k]) continue;
+      if (rivals.some(v => kd(v.seat, k) < 5)) continue;
+      const da = Math.abs(Math.atan2(Math.sin(Math.atan2(HY(c.q, c.r), HX(c.q, c.r)) - a), Math.cos(Math.atan2(HY(c.q, c.r), HX(c.q, c.r)) - a)));
+      const v = o && o.target ? kd(o.target, k) : da * 4 + Math.abs(d - far - 1) * .4;
+      if (v < bv) { bv = v; best = c; }
+    }
+    if (!best) { if (o && o.L) o.L.st = 'camp'; continue; }
+    const rel = o && o.size || 1, r = {
+      id: G.uid++, name: o ? o.name : G.names.pop() || 'Aru', col: o ? o.col : FCOL[(rivals.length * 3 + G.age * 2 + 1) % FCOL.length], seat: K(best.q, best.r),
+      mood: o ? Math.max(-5, Math.min(3, Math.round(o.mood * .6))) : 0, str: [5, 13, 30, 66][G.age] * (.8 + rnd(G) * .45) * Math.max(.85, Math.min(1.3, .8 + .2 * rel)) * difOf(G).str, start: Math.round([1, 3, 6, 8][G.age] * Math.max(.6, Math.min(1.7, rel))), met: 0, route: null, alive: 1, raided: 0,
+      fam: pick(G, CK), mem: o ? o.mem : null,
+    };
+    if (!o) for (let i = 0; i < FCOL.length && rivals.some(v => v.col === r.col); i++) r.col = FCOL[(FCOL.indexOf(r.col) + 1) % FCOL.length];
+    best.own = r.id; best.b = 'town'; best.tier = Math.min(2, 1 + (G.age > 1)); best.rseat = 1;
+    rivals.push(r); fresh.push(r);
+  }
+  for (let i = 0; i < 14; i++) fresh.forEach(r => { if (i < r.start) expand(G, r); });
+}
+function placeFinds(G, walk, T, M, left, min) { // named places first, then small stories, then things simply lying about
+  const spots = [], some = Math.round(left * .6);
+  for (const c of shuffle(G, cellsOf(G).filter(c => !c.own && !c.seen && !c.site && walk[K(c.q, c.r)] && c.t !== 'water' && dist(c.q, c.r) > min && dist(c.q, c.r) < G.R))) {
+    if (spots.length >= left) break;
+    const k = K(c.q, c.r); if (spots.some(s => kd(s, k) < 2)) continue;
+    if (T.length && (T[T.length - 1].i !== 'den' || dist(c.q, c.r) > 4)) c.site = { s: SITES.indexOf(T.pop()) };
+    else if (M.length && spots.length < some) c.site = { s: SITES.indexOf(M.pop()) }; // the rest of the stories wait beyond the frontier
+    else c.site = { c: pick(G, ['food', 'goods', 'lore']) };
+    spots.push(k);
+  }
+}
+// A game saved when the world was smaller gets the new land, neighbours and finds, past everything it already had.
+function widen(G) {
+  const A = AGES[G.age], R0 = G.R; if (G.over || !(R0 < A.R)) return false;
+  genOf(G); G.R = A.R; const ring = [];
+  for (const k of disc('0,0', G.R)) {
+    const [q, r] = UK(k); let c = at(G, k); if (!c) c = G.cells[k] = { q, r, t: terrainAt(G, q, r), seen: 0, own: null }; else if (!c.seen && !c.own && c.t === 'snow') c.t = terrainAt(G, q, r);
+    if (dist(q, r) <= R0) ring.push([c, c.seen, c.own]);
+  }
+  const who = [...G.rivals, ...G.sworn, ...G.hist.flatMap(h => h.rivals || [])].map(r => r.name); G.names.unshift(...FOLK.filter(n => !G.names.includes(n) && !who.includes(n)));
+  ring.forEach(([c]) => { c.seen = 1; c.own = c.own || -1; }); // nothing new appears inside the old frontier
+  const walk = walkable(G), old = new Set(cellsOf(G).map(c => c.site && c.site.s)), named1 = cellsOf(G).filter(c => c.mark).map(c => c.mark.n), told = G.told = G.told || [];
+  if (G.rivals.length < A.folk) { const slots = []; ringOut(G, slots, A.folk - G.rivals.length); seatFolk(G, slots, R0 + 1, walk); }
+  const M = shuffle(G, SITES.filter((x, i) => x.a === G.age && x.m && !told.includes(i) && !old.has(i))), T = shuffle(G, SITES.filter((x, i) => x.a === G.age && !x.m && !x.far && !old.has(i) && !named1.some(n => n.endsWith(x.n.replace('{who}', '').trim())))).slice(0, 7);
+  placeFinds(G, walk, T, M, Math.round(A.sites * .6), R0); SITES.forEach((x, i) => { if (x.a === G.age && x.m && !M.includes(x) && !told.includes(i)) told.push(i); });
+  ring.forEach(([c, s, o]) => { c.seen = s; c.own = o; }); const near = nearLand(G); G.parties.forEach(p => { if (p.way && !isFar(G, K(p.q, p.r), near)) delete p.way; }); return true;
 }
 
 // The first home is always kind: some meadow, some trees, water close by, no cliffs at the door.
@@ -174,7 +202,7 @@ function addParty(G, kind, k = '0,0', name, u) {
   const [q, r] = UK(roomBy(G, k)), p = { id: G.uid++, kind, q, r, hp: 3, name: name || hero(G), steps: 0 }; if (u !== undefined && u !== null) { p.u = u; } if (has1(G, 'whole')) p.tough = 1; p.hp = maxHp(p);
   p.mv = maxMv(G, p); G.parties.push(p); reveal(G, q, r, 1); return p;
 }
-const maxMv = (G, p) => 3 + mod(G, 'mv') - (p.kind === 'war' ? 1 : 0) + (G.age === 3 ? 1 : 0) - (p.way ? 1 : 0) + (skill(p).mv || 0);
+const maxMv = (G, p) => 3 + mod(G, 'mv') + (p.kind === 'war' ? mod(G, 'wmv') - 1 : 0) + (G.age === 3 ? 1 : 0) - (p.way ? 1 : 0) + (skill(p).mv || 0);
 const might = G => Math.round(mod(G, 'might') + G.lvl.w * 2 * sc(G) + mine(G).reduce((s, c) => s + cellY(G, c)[3], 0));
 // Unique units. p.u is the discovery that taught them; the one from the age before still serves, with half its extra strength.
 const skill = p => p.u === undefined ? {} : CARDS[p.u].p, maxHp = p => 3 + (skill(p).hp || 0) + (p.tough || 0) + (p.drill || 0);
@@ -209,7 +237,7 @@ function edges(G, p, k, how) {
   if (how === 'land') { if (c.rseat) add(P.seat, 'against seats'); else if (c.b === 'w') add(P.fort, 'against forts'); }
   return o;
 }
-const force = (G, p, k, how) => (p.kind === 'war' ? (4 * Math.sqrt(sc(G)) + might(G) * .5) * corpsStr(G, p.u) : 2 * sc(G) + might(G) * .25) * (k ? 1 + edges(G, p, k, how).reduce((s, e) => s + e[0], 0) : 1);
+const force = (G, p, k, how) => (p.kind === 'war' ? (4 * Math.sqrt(sc(G)) + might(G) * .5) * corpsStr(G, p.u) + mod(G, 'wstr') : 2 * sc(G) + might(G) * .25) * (k ? 1 + edges(G, p, k, how).reduce((s, e) => s + e[0], 0) : 1);
 const winP = (a, d) => 1 / (1 + (d / Math.max(.1, a)) ** 2.4);
 
 function reveal(G, q, r, rad) {
@@ -246,17 +274,18 @@ function bY(G, c, f, tier) { // yield of a building alone: [food, goods, lore, m
   if (f === 'l') y[2] = 2 * tier + extra;
   if (f === 'town') for (let i = 0; i < 4; i++) y[i] = tier + 1 + (G.age > 1 ? 1 : 0);
   if (f === 'seat') { y[0] = 4 + G.stage * 2 + G.age * 3; y[1] = 3 + G.stage + G.age * 2; y[2] = 2 + G.stage + G.age; y[3] = 1 + G.stage + G.age * 2; }
+  if (MAIN[f] !== undefined && tier) for (let j = 0; j < 4; j++) y[j] += mod(G, f + '>' + j); // what finished projects add
   if (tier === 3 && has1(G, 'master') && MAIN[f] !== undefined) y[MAIN[f]] += 3;
   return y;
 }
 const MAIN = { g: 0, m: 1, t: 1, w: 3, l: 2 };
 function cellY(G, c) {
-  const y = [...TERR[c.t].y, 0]; y[0] -= 1;
+  const y = [...TERR[c.t].y, 0]; y[0] -= 1; for (let j = 0; j < 4; j++) y[j] += mod(G, '@' + c.t + '>' + j);
   if (c.b) bY(G, c, c.b, c.tier).forEach((v, i) => y[i] += v);
   if (c.pair) for (const f of c.pair) y[MAIN[f]] += 2;
   if (c.whole) y[c.b && MAIN[c.b] !== undefined ? MAIN[c.b] : 0] += 2;
   if (c.proj && working(G, c)) projY(G, c.proj.i).forEach((v, i) => y[i] += v); if (c.relic && c.own === 'p') projY(G, c.relic.i).forEach((v, i) => y[i] += v);
-  if (c.mark) y[2] += c.mark.lv + (has1(G, 'names') ? 2 : 0);
+  if (c.mark) y[2] += c.mark.lv + (has1(G, 'names') ? 2 : 0) + mod(G, 'markY');
   if (G.gift) {
     if (has1(G, 'herd') && !c.b && OPEN.includes(c.t)) y[0]++;
     if (has1(G, 'frost') && ['marsh', 'mtn', 'snow'].includes(c.t)) y[0]++;
@@ -274,7 +303,7 @@ function income(G) {
   return { food: y[0], goods: y[1], lore: y[2], trade };
 }
 const wholePay = G => Math.round(3 * sc(G));
-const winterCost = G => isWinter(G) && !has1(G, 'frost') ? Math.round(mine(G).length * (mod(G, 'winter') ? .4 : .8)) : 0;
+const winterCost = G => isWinter(G) && !has1(G, 'frost') && !mod(G, 'larder') ? Math.round(mine(G).length * (mod(G, 'winter') ? .4 : .8)) : 0;
 const isWinter = G => G.age === 0 && G.turn % 4 === 0;
 
 // ---- Costs ----
@@ -294,7 +323,7 @@ function claim(G, k) {
   const how = canClaim(G, k); if (!how) return false;
   const cost = Math.round(claimCost(G) * (how === 2 ? 1.5 : 1));
   if (G.free.claim > 0) G.free.claim--; else if (G.res.food >= cost) { G.res.food -= cost; if (has1(G, 'seed') && !(G.seeds = ((G.seeds || 0) + 1) % 3)) { G.free.claim++; say(G, 'The seeds take: settle one space free', 'g'); } } else return false;
-  const c = at(G, k); c.own = 'p'; reveal(G, c.q, c.r, 1); tally(G, how === 2 ? 't' : 'g', how === 2 ? 1 : .25);
+  const c = at(G, k); c.own = 'p'; G.res.lore += mod(G, 'maps'); reveal(G, c.q, c.r, 1); tally(G, how === 2 ? 't' : 'g', how === 2 ? 1 : .25);
   if (how === 2) { G.colonies = (G.colonies || 0) + 1; if (G.colonies === 1) log(G, 'Founded a first colony over the water.'); }
   stageCheck(G); return true;
 }
@@ -321,7 +350,7 @@ function finishWork(G) { // what was paid for last turn: buildings stand, new pa
 function clearCell(G, k) { const c = at(G, k); if (c.own === 'p' && c.b && !c.wip && c.b !== 'seat' && c.b !== 'town') { c.b = null; c.tier = 0; c.pair = null; return true; } }
 function recruit(G, kind, u) {
   const cost = recruitCost(G, kind, u); if (G.res.goods < cost) return null;
-  G.res.goods -= cost; const p = { id: G.uid++, kind, name: hero(G), k: roomBy(G, '0,0') }; if (u !== undefined && u !== null) p.u = u; (G.raising = G.raising || []).push(p); return p; // they gather this turn
+  G.res.goods -= cost; const p = { id: G.uid++, kind, name: hero(G), k: roomBy(G, kind === 'war' ? musterAt(G) : '0,0') }; if (u !== undefined && u !== null) p.u = u; (G.raising = G.raising || []).push(p); return p; // they gather this turn
 }
 
 // ---- Movement ----
@@ -505,7 +534,7 @@ function drawCards(G) {
   return shuffle(G, out);
 }
 function takeCard(G, i) { const c = CARDS[i]; G.ageCards.push(i); G.taken.push(i);
-  if (c.u) { (G.corps = G.corps || {})[G.age] = i; addParty(G, 'war', '0,0', null, i); tally(G, 'w', .5); say(G, `The first ${c.n.replace(/^The /, '')} have sworn in`, 'w'); }
+  if (c.u) { (G.corps = G.corps || {})[G.age] = i; addParty(G, 'war', musterAt(G), null, i); tally(G, 'w', .5); say(G, `The first ${c.n.replace(/^The /, '')} have sworn in`, 'w'); }
   apply(G, c.e, null, { age: 1 }); tally(G, c.f, 1.5); log(G, `Discovered ${c.n.toLowerCase()}.`); goalCheck(G); }
 
 // ---- Goals ----
@@ -601,7 +630,8 @@ function drawEvent(G) {
 function wild(G, n) {
   const S = [4, 9, 19, 36][G.age], N = ['Wolves', 'Bandits', 'Free company', 'Corsairs'][G.age];
   const o = cellsOf(G).filter(c => !c.seen && !c.own && (c.t !== 'water' || G.age === 3) && dist(c.q, c.r) < G.R); if (!o.length) return;
-  for (let i = 0; i < n; i++) { const c = pick(G, o); G.bands.push({ id: G.uid++, own: 'wild', q: c.q, r: c.r, str: S * (.8 + G.turn * .02) * difOf(G).band, name: N, col: '#2b2b33' }); }
+  const me = mine(G), by = o.filter(c => { const d = Math.min(...me.map(m => dist(m.q, m.r, c.q, c.r))); return d > 1 && d < 8; }); // close enough to matter
+  for (let i = 0; i < n; i++) { const c = pick(G, by.length ? by : o); G.bands.push({ id: G.uid++, own: 'wild', q: c.q, r: c.r, str: S * (.8 + G.turn * .02) * difOf(G).band, name: N, col: '#2b2b33' }); }
 }
 function guardOf(G, k) { // what raiders face on one of your spaces, and where it comes from
   const S = sc(G), fort = Math.max(0, ...[k, ...nbs(k)].map(n => at(G, n)).filter(x => x && x.own === 'p' && (x.b === 'w' || x.b === 'town')).map(x => x.tier + 1));
@@ -641,7 +671,7 @@ function bandMove(G, b) {
   [b.q, b.r] = UK(nx);
 }
 
-// ---- Condensing: what a flower of seven becomes ----
+// ---- Condensing: what a region of seven becomes ----
 const PLUR = { g: ['garden', 'gardens'], m: ["knapper's yard", "knappers' yards"], t: ['swap ground', 'swap grounds'], w: ['palisade', 'palisades'], l: ['story circle', 'story circles'] };
 const bLabel = (a, f, n) => { if (!a) return PLUR[f][n > 1 ? 1 : 0]; const s = AGES[a].b[f].toLowerCase(); return n > 1 && !/s$/.test(s) ? s.replace(/y$/, 'ie') + 's' : s; };
 function forecast(G, pk) {
@@ -697,7 +727,7 @@ function turnAge(G) {
   }
   led.sort((a, b) => b.w - a.w);
 
-  // Footprints between two flowers become a road between two spaces.
+  // Footprints between two regions become a road between two spaces.
   const cross = {}; let steps = 0;
   const add = (e, n) => { const [a, b] = e.split('|'), A = parentOf(a), B = parentOf(b); if (A !== B && core[A] && core[B]) cross[EK(A, B)] = (cross[EK(A, B)] || 0) + n; };
   for (const e in G.trail) { add(e, G.trail[e]); steps += G.trail[e]; } for (const e in G.road) add(e, 4);

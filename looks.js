@@ -180,7 +180,7 @@ function paint(c, M, keys, o = {}) {
       else if (t === 'mtn' && u === 'hill' || t === 'hill' && u === 'mtn') { hump(mx, my + 8, 17, 12, -.02); rise(mx + 5, my + 2, 22, 17, 0); }
       else if ((t === 'forest') !== (u === 'forest') && t !== 'water' && u !== 'water' && u !== 'mtn' && t !== 'mtn') { const w = t === 'forest' ? 1 : -1; for (const v of [-.26, .22]) if (r() < .7) plant(mx - dy * S * v + dx * w * 7, my + dx * S * v + dy * w * 7 + 5, (10 + r() * 6) * d, kinds[1], r()); } }
   }
-  // The great works of whole flowers
+  // The great works of whole regions
   for (const [k, e] of list) if (e.own === 'p' && (e.proj || e.relic) && by(k, 230)) {
     const [x, y] = pxk(k); if (isDone(e.proj) && PROJECTS[e.proj.i].safe && working(M, e)) { const l = kidsOf(...UK(parentOf(k))); if (l.every(n => has.has(n))) { const E = rimOf(l), my = p => p[0][1] + p[1][1]; put(y - 60, () => wallRound(q, E.filter(p => my(p) / 2 <= y), a, P)); put(y + 48, () => wallRound(q, E.filter(p => my(p) / 2 > y), a, P)); } }
     if (e.relic && PROJECTS[e.relic.i].safe) { const E = rimOf([k]); put(y - 30, () => wallRound(q, E.filter(p => (p[0][1] + p[1][1]) / 2 <= y), a, P)); put(y + 24, () => wallRound(q, E.filter(p => (p[0][1] + p[1][1]) / 2 > y), a, P)); }

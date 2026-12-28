@@ -108,8 +108,9 @@ function looksLike(M, keys) {
 }
 // Render a whole age to an offscreen canvas. Its centre is the world origin. Given the last one, only what changed is repainted.
 function bake(M, ss, bg = true, last, alive) {
-  let X = Math.sqrt(3) * (M.R + .5), Y = 1.5 * (M.R + .5); for (const k in M.cells) if (M.cells[k].seen) { const e = M.cells[k]; X = Math.max(X, Math.abs(HX(e.q, e.r)) + 1.8); Y = Math.max(Y, Math.abs(HY(e.q, e.r)) + 1.8); }
-  X = Math.ceil(X / 4) * 4; Y = Math.ceil(Y / 4) * 4; const W = Math.ceil(S * X * 2 + 260), H = Math.ceil(S * Y * 2 + 280); ss = Math.min(ss, Math.sqrt(16e6 / W / H)); const keys = Object.keys(M.cells), sig = looksLike(M, keys), all = [LOOK, M.age, M.stage, M.res && isWinter(M), W, H, alive].join();
+  const near = Math.min(M.R, 9) + .5; let X = Math.sqrt(3) * near, Y = 1.5 * near; // only as big as what has been seen: a smaller picture is a sharper one
+  for (const k in M.cells) if (M.cells[k].seen) { const e = M.cells[k]; X = Math.max(X, Math.abs(HX(e.q, e.r)) + 1.8); Y = Math.max(Y, Math.abs(HY(e.q, e.r)) + 1.8); }
+  X = Math.ceil(X / 6) * 6; Y = Math.ceil(Y / 6) * 6; const W = Math.ceil(S * X * 2 + 260), H = Math.ceil(S * Y * 2 + 280); ss = Math.min(ss, Math.sqrt(16e6 / W / H)); const keys = Object.keys(M.cells), sig = looksLike(M, keys), all = [LOOK, M.age, M.stage, M.res && isWinter(M), W, H, alive].join();
   let cv, c, part = null, deep = null;
   if (last && last.all === all) { part = keys.filter(k => sig[k] !== last.sig[k]); if (!part.length) return Object.assign(last, { sig }); cv = last.cv; deep = DEPTH.carry(last.deep, part); } else { cv = document.createElement('canvas'); cv.width = W * ss; cv.height = H * ss; }
   c = cv.getContext('2d'); c.save();

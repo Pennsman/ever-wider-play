@@ -10,9 +10,10 @@ const CALL = {
 };
 const CK = ['g', 'm', 't', 'w', 'l'];
 
+// R: how many spaces from home to the frontier. near: neighbours close by. folk: all of them, the rest further out. sites: things to find.
 const AGES = [
   {
-    name: 'Hearth Age', unit: 'season', R: 8, water: .33, scale: 1, cost: 1.15, folk: 4, sites: 28, limit: 40,
+    name: 'Hearth Age', unit: 'season', R: 14, water: .33, scale: 1, cost: 1.15, near: 4, folk: 7, sites: 80, limit: 40,
     stages: [['Homestead', 0], ['Compound', 9], ['Village', 17]], people: 9,
     rival: n => `the ${n} family`, party: ['Wayfarer', 'Hunters'],
     b: { g: 'Garden', m: "Knapper's yard", t: 'Swap ground', w: 'Palisade', l: 'Story circle', town: 'Hamlet', seat: 'The Hearth' },
@@ -20,7 +21,7 @@ const AGES = [
     pal: { grass: '#8fb850', forest: '#5f9648', hill: '#b5a95a', mtn: '#9a9a8c', marsh: '#7ea26b', water: '#3f9bb0', dry: '#d3bd76', snow: '#e4ebe6', tree: '#2f6b3c', tree2: '#4b8a3f', trunk: '#5b4128', rock: '#87877c', roof: '#b9803f', wall: '#e8d5a5', fog: '#23433f', fog2: '#2e554f', road: '#c9a869', acc: '#ffb545', panel: '#142b28', panel2: '#1e3d38', ink: '#f3efdc' },
   },
   {
-    name: 'Bronze Age', unit: 'year', R: 9, water: .34, scale: 1.7, cost: 2.5, folk: 4, sites: 32, limit: 40,
+    name: 'Bronze Age', unit: 'year', R: 15, water: .34, scale: 1.7, cost: 2.5, near: 4, folk: 7, sites: 88, limit: 40,
     stages: [['Town', 0], ['Tribe', 20], ['City-state', 32]], people: 160,
     rival: n => `the ${n} tribe`, party: ['Caravan', 'Warband'],
     b: { g: 'Terraced fields', m: 'Foundry', t: 'Market', w: 'Hill fort', l: 'Temple', town: "Founders' town", seat: 'The High Town' },
@@ -28,7 +29,7 @@ const AGES = [
     pal: { grass: '#c2b254', forest: '#7d9147', hill: '#c98f4e', mtn: '#a2795f', marsh: '#94a05c', water: '#2a9d96', dry: '#e2bd70', snow: '#efe6d2', tree: '#4d6b33', tree2: '#6f8638', trunk: '#5a3b22', rock: '#8d654c', roof: '#b04a2e', wall: '#f0d9ab', fog: '#4a2620', fog2: '#5f332a', road: '#ecd29a', acc: '#4fd6c4', panel: '#33190f', panel2: '#4a271a', ink: '#fbeed8' },
   },
   {
-    name: 'Iron Age', unit: 'decade', R: 10, water: .40, scale: 2.7, cost: 4.8, folk: 5, sites: 36, limit: 42,
+    name: 'Iron Age', unit: 'decade', R: 16, water: .40, scale: 2.7, cost: 4.8, near: 5, folk: 8, sites: 92, limit: 42,
     stages: [['Chiefdom', 0], ['Kingdom', 24], ['High Kingdom', 42]], people: 5200,
     rival: n => `the Kingdom of ${n}`, party: ['Envoys', 'Host'],
     b: { g: 'Manor farms', m: 'Guild town', t: 'Fair', w: 'Castle', l: 'Abbey', town: 'Old city', seat: 'The Royal City' },
@@ -36,7 +37,7 @@ const AGES = [
     pal: { grass: '#7fa063', forest: '#41705a', hill: '#8f9070', mtn: '#74808c', marsh: '#66877a', water: '#33618f', dry: '#bfb489', snow: '#eef3f6', tree: '#234a42', tree2: '#356153', trunk: '#3d3430', rock: '#66727e', roof: '#a32f3c', wall: '#dcd8ce', fog: '#262c40', fog2: '#343b54', road: '#d9cdb0', acc: '#ff6b62', panel: '#1b2034', panel2: '#2a3150', ink: '#eef0f6' },
   },
   {
-    name: 'Age of Sail', unit: 'generation', R: 11, water: .535, scale: 4, cost: 8.5, folk: 5, sites: 40, limit: 45,
+    name: 'Age of Sail', unit: 'generation', R: 17, water: .535, scale: 4, cost: 8.5, near: 5, folk: 8, sites: 96, limit: 45,
     stages: [['Crown', 0], ['Empire', 30], ['Nation', 52]], people: 610000,
     rival: n => `the Empire of ${n}`, party: ['Expedition', 'Armada'],
     b: { g: 'Breadbasket', m: 'Manufactory', t: 'Trading port', w: 'Star fort', l: 'Academy', town: 'Great city', seat: 'The Capital' },
@@ -52,7 +53,7 @@ const TERR = {
   dry: { name: 'Drylands', y: [1, 1, 0], c: 1 }, snow: { name: 'Tundra', y: [0, 1, 1], c: 1.5 },
 };
 
-// When two callings share a flower, they fuse into something neither could be alone.
+// When two callings share a region, they fuse into something neither could be alone.
 const PAIR = {
   gm: ['Millers', 'food and goods from the same yard'], gt: ['Granary market', 'surplus finds a buyer'],
   gw: ['Hearthguard', 'farmers who drill at dusk'], gl: ['Herb keepers', 'old remedies, written down'],
@@ -63,8 +64,8 @@ const PAIR = {
 
 const NAMES = ['Mira', 'Tolan', 'Ysa', 'Bram', 'Oda', 'Kesh', 'Linn', 'Joram', 'Sefa', 'Ruk', 'Anwe', 'Dorrin', 'Pell', 'Hesta', 'Orrin', 'Tamsa', 'Vey', 'Ilo'];
 const CLANS = ['Alder', 'Fenn', 'Marrow', 'Hollin', 'Tarn', 'Wick', 'Sorrel', 'Harrow', 'Lark', 'Brindle'];
-const FOLK = ['Vael', 'Oru', 'Tesk', 'Hadra', 'Imber', 'Quill', 'Sarn', 'Belloc', 'Nym', 'Koro', 'Drusk', 'Ostia', 'Pask', 'Elu', 'Gorran', 'Thal'];
-const FCOL = ['#c2504f', '#7b6ad0', '#d98a2b', '#2f8f6b', '#b0508f', '#4f7fc4', '#8c7a3a', '#5d6b78'];
+const FOLK = ['Vael', 'Oru', 'Tesk', 'Hadra', 'Imber', 'Quill', 'Sarn', 'Belloc', 'Nym', 'Koro', 'Drusk', 'Ostia', 'Pask', 'Elu', 'Gorran', 'Thal', 'Ysolt', 'Marrow', 'Fenn', 'Cade', 'Iskra', 'Oban', 'Lirra', 'Tarn', 'Weir', 'Juno', 'Halk', 'Sorrel', 'Brae', 'Ember', 'Rook', 'Dovar'];
+const FCOL = ['#c2504f', '#7b6ad0', '#d98a2b', '#2f8f6b', '#b0508f', '#4f7fc4', '#8c7a3a', '#5d6b78', '#3f8f9e', '#a5623c'];
 
 const FOUNDERS = [
   { f: 'l', name: 'The grandmother', text: 'She knows which stars mean frost.', eff: { lore: 5 }, note: '5 lore, leans toward lore' },
@@ -272,7 +273,7 @@ const TRIAL = [
 
 // Milestones: what is counted, its name, how many, and how many more than you began the age with. Any three open the next age; in the last age any one of them is a destiny.
 const GOALS = [
-  [['know', 'Explore 130 spaces', 130], ['hold', 'Hold 22 spaces', 22], ['cards', 'Make 5 discoveries', 5], ['dealt', 'Settle matters with 3 neighbours', 3], ['whole', 'Hold 2 whole flowers of 7', 2]],
+  [['know', 'Explore 130 spaces', 130], ['hold', 'Hold 22 spaces', 22], ['cards', 'Make 5 discoveries', 5], ['dealt', 'Settle matters with 3 neighbours', 3], ['whole', 'Hold 2 whole regions of 7 spaces', 2]],
   [['know', 'Explore 200 spaces', 200], ['hold', 'Hold 36 spaces', 36], ['cards', 'Make 6 discoveries', 6], ['routes', 'Trade with, or rule, 3 neighbours', 3], ['might', 'Reach 45 might', 45]],
   [['know', 'Explore 260 spaces', 260], ['hold', 'Hold 50 spaces', 50], ['cards', 'Make 7 discoveries', 7], ['sworn', 'Bring 2 kingdoms under your crown', 2], ['marks', 'Hold {n} named places', 6, 3]],
   [['sworn', 'Dominion: bring 4 empires under your flag', 4], ['tradeInc', 'Commerce: earn 340 goods a turn from trade', 340], ['cards', 'Enlightenment: make 11 discoveries', 11], ['allies', 'Concord: 5 powers as full allies with a trade route', 5], ['hold', 'Commonwealth: hold 100 spaces', 100]],
